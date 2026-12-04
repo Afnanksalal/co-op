@@ -1,7 +1,7 @@
 'use client';
 
 import { type ChangeEvent, useEffect, useState } from 'react';
-import { Brain, Database, FlowArrow, HardDrives, MagnifyingGlass } from '@phosphor-icons/react';
+import { Brain, Database, HardDrives, MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,11 +16,8 @@ import {
 import {
   EmptyState,
   Field,
-  MemoryBoard,
-  MetricCard,
   Notice,
   PanelTitle,
-  RelationshipBoard,
   TextArea,
 } from '../shared';
 import { errorMessage, formatBytes, knowledgeChunkCount } from '../utils';
@@ -47,6 +44,7 @@ export function RagPanel({
   const [graphError, setGraphError] = useState('');
   const [fileStatus, setFileStatus] = useState('');
   const [fileError, setFileError] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -112,20 +110,44 @@ export function RagPanel({
   }
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Brain className="h-4 w-4 text-muted-foreground" />
+          <span className="text-sm font-medium">Spatial Knowledge Graph</span>
+          <Badge variant="outline">{graph?.nodes.length ?? 0} nodes</Badge>
+          <Badge variant="outline">{state.documents.length} files</Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={refreshGraph}>
+            Refresh
+          </Button>
+          <Button
+            size="sm"
+            className="h-8 gap-1.5 px-3 text-xs"
+            onClick={() => setShowAddForm((v) => !v)}
+          >
+            {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            {showAddForm ? 'Close' : 'Add file'}
+          </Button>
+        </div>
+      </div>
+
+      {showAddForm && (
       <form
-        className="rounded-lg border border-border bg-card p-5 xl:sticky xl:top-28"
+        className="coop-surface rounded-xl p-5"
         onSubmit={(event) => {
           event.preventDefault();
           void runWithState(
             'document',
             () => addKnowledgeDocument(document),
-            'File saved for Co-Op.'
+            'File saved.'
           ).then((saved) => {
             if (saved) {
               setDocument({ title: '', source: '', content: '' });
               setFileStatus('');
               setFileError('');
+              setShowAddForm(false);
             }
           });
         }}
@@ -170,7 +192,8 @@ export function RagPanel({
           <span>Saved locally</span>
         </div>
         <Button
-          className="mt-5"
+          className="mt-4 h-8 px-4 text-xs"
+          size="sm"
           type="submit"
           disabled={
             busyAction === 'document' ||
@@ -180,9 +203,15 @@ export function RagPanel({
             document.content.length > maxFileChars
           }
         >
-          Add file
+          Save
         </Button>
       </form>
+      )}
+
+      <section className="coop-surface rounded-xl p-5">
+        {graphError && <Notice tone="error" text={graphError} />}
+        <KnowledgeCanvas graph={graph} />
+      </section>
 
       <div className="min-w-0 space-y-5">
         <section className="rounded-lg border border-border bg-card p-5">
@@ -237,68 +266,7 @@ export function RagPanel({
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <PanelTitle icon={Brain} title="What Co-Op knows" compact />
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Co-Op connects your profile, files, customers, research, and plans so answers stay
-                grounded.
-              </p>
-              <div className="mt-2">
-                <Badge variant={state.modelSettings.provider === 'ollama' ? 'outline' : 'secondary'}>
-                  {state.modelSettings.provider === 'ollama'
-                    ? `Ollama embeddings (${state.modelSettings.ollamaModel})`
-                    : state.modelSettings.provider === 'openai_compatible'
-                      ? `Provider embeddings (${state.modelSettings.openaiModel})`
-                      : 'Local embeddings'}
-                </Badge>
-              </div>
-            </div>
-            <Button type="button" variant="outline" onClick={refreshGraph}>
-              Refresh
-            </Button>
-          </div>
-          {graphError && <Notice tone="error" text={graphError} />}
-          <div className="mt-5 grid gap-4 lg:grid-cols-3">
-            <MetricCard
-              icon={Database}
-              label="Saved facts"
-              value={String(graph?.nodes.length ?? 0)}
-            />
-            <MetricCard
-              icon={FlowArrow}
-              label="Useful links"
-              value={String(graph?.edges.length ?? 0)}
-            />
-            <MetricCard
-              icon={Brain}
-              label="Status"
-              value={graph && graph.nodes.length > 0 ? 'Ready' : 'Needs profile'}
-            />
-          </div>
-          <div className="mt-5">
-            <KnowledgeCanvas graph={graph} />
-          </div>
-          <details className="mt-4">
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-              Show tabular nodes & edges
-            </summary>
-            <div className="mt-3 grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-              <MemoryBoard
-                nodes={(graph?.nodes ?? []).slice(0, 6)}
-                totalCount={graph?.nodes.length ?? 0}
-              />
-              <RelationshipBoard
-                graph={graph}
-                edges={(graph?.edges ?? []).slice(0, 7)}
-                totalCount={graph?.edges.length ?? 0}
-              />
-            </div>
-          </details>
-        </section>
-
-        <section className="rounded-lg border border-border bg-card p-5">
+        <section className="coop-surface rounded-xl p-5">
           <PanelTitle icon={HardDrives} title="Saved files" />
           <div className="grid gap-3">
             {state.documents.map((doc) => (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { EnvelopeSimple, PencilSimple, Sparkle, Trash, UsersThree } from '@phosphor-icons/react';
+import { EnvelopeSimple, MagnifyingGlass, PencilSimple, Plus, Sparkle, Trash, UsersThree, X } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,6 +74,7 @@ export function OutreachPanel({
   const [editingLeadId, setEditingLeadId] = useState<string | null>(null);
   const [editingLeadEmail, setEditingLeadEmail] = useState('');
   const [pipelineStage, setPipelineStage] = useState<string>('all');
+  const [leadDrawer, setLeadDrawer] = useState<'none' | 'find' | 'add'>('none');
 
   const withEmailCount = state.leads.filter((l) => l.email.trim().length > 0).length;
   const highFitCount = state.leads.filter((l) => l.leadScore >= 70).length;
@@ -120,10 +121,33 @@ export function OutreachPanel({
       </div>
 
       {activeTab === 'leads' && (
-        <div className="grid items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">
-          <div className="space-y-5 xl:sticky xl:top-14">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">Click any stage to filter prospects</p>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 px-3 text-xs"
+                onClick={() => setLeadDrawer((d) => (d === 'find' ? 'none' : 'find'))}
+              >
+                {leadDrawer === 'find' ? <X className="h-3.5 w-3.5" /> : <MagnifyingGlass className="h-3.5 w-3.5" />}
+                {leadDrawer === 'find' ? 'Close' : 'Find'}
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs"
+                onClick={() => setLeadDrawer((d) => (d === 'add' ? 'none' : 'add'))}
+              >
+                {leadDrawer === 'add' ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {leadDrawer === 'add' ? 'Close' : 'Add'}
+              </Button>
+            </div>
+          </div>
+
+          {leadDrawer === 'find' && (
             <form
-              className="rounded-lg border border-border/50 bg-card p-5"
+              className="coop-surface rounded-xl p-5"
               onSubmit={(event) => {
                 event.preventDefault();
                 void runWithState('discover', () => discoverLeads(discovery), 'Prospects found.');
@@ -178,13 +202,18 @@ export function OutreachPanel({
                 Find prospects
               </Button>
             </form>
+          )}
+          {leadDrawer === 'add' && (
             <form
-              className="rounded-lg border border-border/50 bg-card p-5"
+              className="coop-surface rounded-xl p-5"
               onSubmit={(event) => {
                 event.preventDefault();
-                void runWithState('lead', () => createLead(lead), 'Prospect saved.').then(() =>
-                  setLead(blankLead)
-                );
+                void runWithState('lead', () => createLead(lead), 'Prospect saved.').then((ok) => {
+                  if (ok) {
+                    setLead(blankLead);
+                    setLeadDrawer('none');
+                  }
+                });
               }}
             >
               <PanelTitle icon={UsersThree} title="Add a prospect" />
@@ -221,12 +250,12 @@ export function OutreachPanel({
                   onChange={(niche) => setLead({ ...lead, niche })}
                 />
               </div>
-              <Button className="mt-5" type="submit">
-                Save prospect
+              <Button className="mt-4 h-8 px-4 text-xs" size="sm" type="submit">
+                Save
               </Button>
             </form>
-          </div>
-          <section className="min-w-0 rounded-lg border border-border/50 bg-card p-5">
+          )}
+          <section className="coop-surface min-w-0 rounded-xl p-5">
             <PanelTitle icon={UsersThree} title="Prospects" />
             <div className="mb-4">
               <FunnelBar

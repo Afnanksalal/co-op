@@ -1,9 +1,10 @@
 'use client';
 
-import { Bell, Trash } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { Bell, Plus, Trash, X } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { deleteAlert, runAlertNow, saveAlert, type DesktopState } from '@/lib/desktop/runtime';
-import { EmptyState, Field, PanelTitle, SelectField, TextArea } from '../shared';
+import { EmptyState, Field, SelectField, TextArea } from '../shared';
 import { MarkdownOutput } from '../markdown';
 import type { RunWithState, WatchlistSurfaceProps } from './types';
 
@@ -14,15 +15,32 @@ export function WatchlistSurface({
   runWithState,
   onAlertChange,
 }: WatchlistSurfaceProps) {
+  const [showForm, setShowForm] = useState(false);
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[420px_1fr]">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void runWithState('alert', () => saveAlert(alert), 'Alert saved.');
-        }}
-      >
-        <PanelTitle icon={Bell} title="Watchlist" />
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Competitor & market monitors</p>
+        <Button
+          size="sm"
+          className="h-8 gap-1.5 px-3 text-xs"
+          onClick={() => setShowForm((v) => !v)}
+        >
+          {showForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          {showForm ? 'Close' : 'New'}
+        </Button>
+      </div>
+
+      {showForm && (
+        <form
+          className="coop-surface space-y-3 rounded-xl p-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void runWithState('alert', () => saveAlert(alert), 'Saved.').then((ok) => {
+              if (ok) setShowForm(false);
+            });
+          }}
+        >
         <Field
           label="Name"
           value={alert.name}
@@ -39,10 +57,11 @@ export function WatchlistSurface({
           onChange={(cadence) => onAlertChange({ ...alert, cadence })}
           options={['manual', 'daily', 'weekly']}
         />
-        <Button className="mt-5" type="submit">
-          Save alert
+        <Button className="mt-3 h-8 px-4 text-xs" size="sm" type="submit">
+          Save
         </Button>
       </form>
+      )}
       <AlertList state={state} busyAction={busyAction} runWithState={runWithState} framed={false} />
     </div>
   );
@@ -61,7 +80,6 @@ export function AlertList({
 }) {
   const content = (
     <>
-      <PanelTitle icon={Bell} title="Watchlist" compact={!framed} />
       <div className="grid gap-3 lg:grid-cols-2">
         {state.alerts.map((alert) => (
           <article key={alert.id} className="rounded-md border border-border bg-background p-4">

@@ -1,10 +1,11 @@
 'use client';
 
-import { Trash, UsersThree } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { Plus, Trash, UsersThree, X } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { deleteCapTable, saveCapTable } from '@/lib/desktop/runtime';
-import { EmptyState, Field, PanelTitle, Rows, TextArea } from '../shared';
+import { EmptyState, Field, Rows, TextArea } from '../shared';
 import { DonutChart } from '../viz/donut-chart';
 import type { OwnershipSurfaceProps } from './types';
 
@@ -14,16 +15,33 @@ export function OwnershipSurface({
   runWithState,
   onCapTableChange,
 }: OwnershipSurfaceProps) {
+  const [showForm, setShowForm] = useState(false);
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[420px_1fr]">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void runWithState('captable', () => saveCapTable(capTable), 'Ownership scenario saved.');
-        }}
-      >
-        <PanelTitle icon={UsersThree} title="Ownership scenario" />
-        <div className="grid gap-4 sm:grid-cols-2">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Ownership & dilution models</p>
+        <Button
+          size="sm"
+          className="h-8 gap-1.5 px-3 text-xs"
+          onClick={() => setShowForm((v) => !v)}
+        >
+          {showForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          {showForm ? 'Close' : 'New'}
+        </Button>
+      </div>
+
+      {showForm && (
+        <form
+          className="coop-surface rounded-xl p-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void runWithState('captable', () => saveCapTable(capTable), 'Saved.').then((ok) => {
+              if (ok) setShowForm(false);
+            });
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field
             label="Scenario"
             value={capTable.name}
@@ -67,10 +85,11 @@ export function OwnershipSurface({
           value={capTable.notes}
           onChange={(notes) => onCapTableChange({ ...capTable, notes })}
         />
-        <Button className="mt-5" type="submit">
-          Save scenario
+        <Button className="mt-4 h-8 px-4 text-xs" size="sm" type="submit">
+          Save
         </Button>
       </form>
+      )}
       <div className="space-y-4">
         <div className="rounded-lg border border-border/50 bg-card p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
