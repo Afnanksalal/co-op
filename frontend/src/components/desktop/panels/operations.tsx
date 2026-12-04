@@ -6,6 +6,7 @@ import {
   ClockCountdown,
   GitBranch,
   Play,
+  PlugsConnected,
   Plus,
   Receipt,
   Sliders,
@@ -18,20 +19,23 @@ import {
   approveStagedProposal,
   getOpsOverview,
   rejectStagedProposal,
+  removeActionConnector,
   removeDecisionTrace,
   removeScheduledJob,
   retryScheduledJob,
+  saveActionConnector,
   saveDecisionTrace,
   saveOpsBudgetPolicy,
+  testActionConnector,
   triggerSchedulerTick,
   type OpsOverview,
 } from '@/lib/desktop/runtime';
-import { DesktopPage, EmptyState, Field, TextArea } from '../shared';
+import { DesktopPage, EmptyState, Field, SelectField, TextArea } from '../shared';
 import { errorMessage } from '../utils';
 import { DonutChart } from '../viz/donut-chart';
 import { Sparkline } from '../viz/sparkline';
 
-type OpsTab = 'approvals' | 'budget' | 'decisions' | 'heartbeats';
+type OpsTab = 'approvals' | 'budget' | 'decisions' | 'heartbeats' | 'connectors';
 
 export function OperationsPanel({
   refreshWorkspace,
@@ -47,6 +51,11 @@ export function OperationsPanel({
   const [busy, setBusy] = useState('');
   const [showBudgetForm, setShowBudgetForm] = useState(false);
   const [showDecisionForm, setShowDecisionForm] = useState(false);
+  const [showConnectorForm, setShowConnectorForm] = useState(false);
+
+  const [cName, setCName] = useState('');
+  const [cKind, setCKind] = useState('slack');
+  const [cUrl, setCUrl] = useState('');
 
   const [capUsd, setCapUsd] = useState('25');
   const [warnPct, setWarnPct] = useState('80');
@@ -150,6 +159,7 @@ export function OperationsPanel({
   const pendingCount = ops?.proposals.filter((p) => p.status === 'pending').length ?? 0;
   const tabs: { id: OpsTab; label: string }[] = [
     { id: 'approvals', label: pendingCount > 0 ? `Queue (${pendingCount})` : 'Queue' },
+    { id: 'connectors', label: 'Connectors' },
     { id: 'budget', label: 'Budget' },
     { id: 'decisions', label: 'Decisions' },
     { id: 'heartbeats', label: 'Jobs' },
@@ -186,6 +196,16 @@ export function OperationsPanel({
               >
                 {showBudgetForm ? <X className="h-3.5 w-3.5" /> : <Sliders className="h-3.5 w-3.5" />}
                 {showBudgetForm ? 'Close' : 'Edit cap'}
+              </Button>
+            )}
+            {tab === 'connectors' && (
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs"
+                onClick={() => setShowConnectorForm((v) => !v)}
+              >
+                {showConnectorForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {showConnectorForm ? 'Close' : 'New'}
               </Button>
             )}
             {tab === 'decisions' && (
@@ -275,6 +295,126 @@ export function OperationsPanel({
                   )}
                 </article>
               ))
+            )}
+          </section>
+        )}
+
+        {tab === 'connectors' && ops && (
+          <section className="space-y-4">
+            {showConnectorForm && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setBusy('connector');
+                  setError('');
+                  try {
+                    await saveActionConnector({ name: cName, kind: cKind, endpointUrl: cUrl });
+                    setCName('');
+                    setCUrl('');
+                    setShowConnectorForm(false);
+                    await loadOps();
+                    setMessage('Connector saved.');
+                  } catch (err) {
+                    setError(errorMessage(err, 'Failed to save connector'));
+                  } finally {
+                    setBusy('');
+                  }
+                }}
+                className="coop-surface space-y-3 rounded-xl p-5"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Name" value={cName} onChange={setCName} placeholder="e.g. #founders Slack" />
+                  <SelectField
+                    label="Type"
+                    value={cKind}
+                    onChange={setCKind}
+                    options={['slack', 'discord', 'n8n', 'mcp_http', 'webhook']}
+                    labels={{
+                      slack: 'Slack Webhook',
+                      discord: 'Discord Webhook',
+                      n8n: 'n8n / Zapier / Make',
+                      mcp_http: 'MCP HTTP Endpoint',
+                      webhook: 'Generic Webhook',
+                    }}
+                  />
+                </div>
+                <Field
+                  label="Endpoint URL (HTTPS or localhost)"
+                  value={cUrl}
+                  onChange={setCUrl}
+                  placeholder="https://hooks.slack.com/services/..."
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-8 px-4 text-xs"
+                  disabled={busy === 'connector' || !cName.trim() || !cUrl.trim()}
+                >
+                  Save
+                </Button>
+              </form>
+            )}
+
+            {(ops.connectors ?? []).length === 0 ? (
+              <EmptyState
+                icon={PlugsConnected}
+                title="No connectors yet"
+                text="Connect Slack, Discord, n8n, Zapier, or an HTTP MCP endpoint so approved actions execute outside Co-Op."
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {ops.connectors.map((conn) => (
+                  <article
+                    key={conn.id}
+                    className="coop-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="truncate text-sm font-medium">{conn.name}</h3>
+                        <Badge variant="outline">{conn.kind}</Badge>
+                        {conn.lastStatus && <Badge variant="secondary">{conn.lastStatus}</Badge>}
+                      </div>
+                      <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+                        {conn.endpointUrl}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 px-3 text-xs"
+                        disabled={busy === `test:${conn.id}`}
+                        onClick={async () => {
+                          setBusy(`test:${conn.id}`);
+                          setError('');
+                          try {
+                            setOps(await testActionConnector(conn.id));
+                            setMessage('Ping succeeded.');
+                          } catch (err) {
+                            setError(errorMessage(err, 'Connector ping failed'));
+                          } finally {
+                            setBusy('');
+                          }
+                        }}
+                      >
+                        Test
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        aria-label="Delete connector"
+                        onClick={async () => {
+                          setOps(await removeActionConnector(conn.id));
+                          setMessage('Removed.');
+                        }}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </article>
+                ))}
+              </div>
             )}
           </section>
         )}

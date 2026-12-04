@@ -34,8 +34,8 @@ Cloud services are intentionally narrow. Customer prompts, outputs, company file
 - Tauri desktop app (Co-Op V2 Agentic OS) featuring:
   - **Command Palette (`⌘K` / `Ctrl+K`)** for instant navigation and quick actions across every workspace surface.
   - **Slide-over Copilot Drawer (`⌘J` / `Ctrl+J`)** for context-aware assistant access from any screen without leaving your current task.
-  - **Ops & Approvals** backed by local SQLite (`ops.db`) and `agent_runtime/`: staged Morning Approval Queue, immutable execution receipts, monthly cloud spend caps & token ledger, Company Brain decision traces, and scheduled background heartbeats with a dead-letter queue (DLQ).
-  - **Interactive visualizations**: 2D Spatial Knowledge Graph canvas (`viz/knowledge-canvas.tsx`), donut charts, funnel bars, and sparklines.
+  - **Ops & Approvals** backed by local SQLite (`ops.db`) and `agent_runtime/`: staged Morning Approval Queue, immutable execution receipts, **Action Connectors** (Slack, Discord, n8n, MCP HTTP, webhooks via approval-gated `trigger_webhook`), monthly cloud spend caps & token ledger, Company Brain decision traces, and scheduled background heartbeats with a dead-letter queue (DLQ).
+  - **Interactive visualizations & Local Vault Sync**: 2D Spatial Knowledge Graph canvas (`viz/knowledge-canvas.tsx`) with one-click **Local Folder / Obsidian Vault Sync**, plus donut charts, funnel bars, and sparklines.
   - **Core owner workspaces**: onboarding, Today, Ops & Approvals, Ask, unified Company workspace (profile, files, memory, research), Customers, Money (calculators, pitch review, ownership, investors, watchlist), and account Settings/License.
 - Simplified desktop navigation built around owner jobs: Today, Ops & Approvals, Ask, Company, Customers, and Money. Profile, files, memory, and research live together under Company; Settings and License live in the account menu.
 - Advisor chat with streaming tokens, cancel support, and live owner-facing progress feedback for context loading, file checks, memory lookup, source search, review, and local save steps. The UI shows workflow state, not hidden chain-of-thought.

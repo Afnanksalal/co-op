@@ -1,13 +1,16 @@
 'use client';
 
 import type {
+  ActionConnector,
   BudgetPolicy,
   CreateDecisionTraceRequest,
   DecisionTrace,
   OpsOverview,
   SaveBudgetPolicyRequest,
+  SaveConnectorRequest,
   StageProposalRequest,
   StagedProposal,
+  VaultSyncResult,
 } from './ops-types';
 import { previewState } from './preview-state';
 import type {
@@ -426,6 +429,26 @@ export async function getOpsOverview(): Promise<OpsOverview> {
           createdAt: now,
         },
       ],
+      connectors: [
+        {
+          id: 'conn-1',
+          name: '#founders Slack',
+          kind: 'slack',
+          endpointUrl: 'https://hooks.slack.com/services/T000/B000/XXXX',
+          enabled: true,
+          lastStatus: 'HTTP 200',
+          createdAt: now,
+        },
+        {
+          id: 'conn-2',
+          name: 'n8n CRM Sync',
+          kind: 'n8n',
+          endpointUrl: 'https://n8n.example.com/webhook/coop-leads',
+          enabled: true,
+          lastStatus: 'HTTP 200',
+          createdAt: now,
+        },
+      ],
     };
   }
   return invokeDesktop<OpsOverview>('get_ops_overview');
@@ -510,6 +533,28 @@ export async function removeScheduledJob(jobId: string): Promise<OpsOverview> {
 export async function triggerSchedulerTick(): Promise<number> {
   if (!isTauriRuntime()) throwDesktopOnly('Heartbeat scheduler');
   return invokeDesktop<number>('trigger_scheduler_tick');
+}
+
+export async function saveActionConnector(
+  request: SaveConnectorRequest
+): Promise<ActionConnector> {
+  if (!isTauriRuntime()) throwDesktopOnly('Action connectors');
+  return invokeDesktop<ActionConnector>('save_action_connector', { request });
+}
+
+export async function removeActionConnector(id: string): Promise<OpsOverview> {
+  if (!isTauriRuntime()) throwDesktopOnly('Action connectors');
+  return invokeDesktop<OpsOverview>('remove_action_connector', { id });
+}
+
+export async function testActionConnector(id: string): Promise<OpsOverview> {
+  if (!isTauriRuntime()) throwDesktopOnly('Action connectors');
+  return invokeDesktop<OpsOverview>('test_action_connector', { id });
+}
+
+export async function syncLocalVault(folderPath: string): Promise<VaultSyncResult> {
+  if (!isTauriRuntime()) throwDesktopOnly('Local vault sync');
+  return invokeDesktop<VaultSyncResult>('sync_local_vault', { folderPath });
 }
 
 function throwDesktopOnly(feature: string): never {

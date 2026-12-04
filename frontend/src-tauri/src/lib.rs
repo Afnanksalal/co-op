@@ -32,9 +32,10 @@ mod workspace;
 use tauri::Manager;
 
 pub use agent_runtime::commands::{
-    approve_staged_proposal, get_ops_overview, reject_staged_proposal, remove_decision_trace,
-    remove_scheduled_job, retry_scheduled_job, save_decision_trace, save_ops_budget_policy,
-    stage_agent_proposal, trigger_scheduler_tick,
+    approve_staged_proposal, get_ops_overview, reject_staged_proposal, remove_action_connector,
+    remove_decision_trace, remove_scheduled_job, retry_scheduled_job, save_action_connector,
+    save_decision_trace, save_ops_budget_policy, stage_agent_proposal, sync_local_vault,
+    test_action_connector, trigger_scheduler_tick,
 };
 pub use chat::{run_agent_chat, delete_chat_session, pin_chat_session, cancel_chat, ChatCancelFlag};
 pub use graph::get_knowledge_graph;
@@ -82,9 +83,11 @@ pub fn run() {
             get_ops_overview,
             heartbeat_license,
             reject_staged_proposal,
+            remove_action_connector,
             remove_decision_trace,
             remove_scheduled_job,
             retry_scheduled_job,
+            save_action_connector,
             run_agent_chat,
             cancel_chat,
             delete_chat_session,
@@ -109,6 +112,8 @@ pub fn run() {
             send_campaign_emails,
             send_single_campaign_email,
             stage_agent_proposal,
+            sync_local_vault,
+            test_action_connector,
             trigger_scheduler_tick,
             update_campaign_email,
             update_lead,

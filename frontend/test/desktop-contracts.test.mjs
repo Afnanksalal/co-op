@@ -101,3 +101,18 @@ test('interactive OS chrome (CommandPalette ⌘K, CopilotDrawer ⌘J, and live S
   assert.match(opsSrc, /Sparkline/);
   assert.match(opsSrc, /DonutChart/);
 });
+
+test('Action Connectors (Slack/n8n/MCP HTTP webhook) and Local Vault Sync are wired', () => {
+  const opsSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/panels/operations.tsx'),
+    'utf8'
+  );
+  const filesSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/panels/files.tsx'),
+    'utf8'
+  );
+  assert.match(opsSrc, /saveActionConnector/);
+  assert.match(opsSrc, /testActionConnector/);
+  assert.match(filesSrc, /syncLocalVault/);
+  assert.match(filesSrc, /Sync Vault/);
+});

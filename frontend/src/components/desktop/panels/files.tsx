@@ -1,7 +1,7 @@
 'use client';
 
 import { type ChangeEvent, useEffect, useState } from 'react';
-import { Brain, Database, HardDrives, MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
+import { Brain, Database, FolderOpen, HardDrives, MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,7 @@ import {
   addKnowledgeDocument,
   getKnowledgeGraph,
   searchKnowledge,
+  syncLocalVault,
   type DesktopState,
   type KnowledgeGraphSnapshot,
   type SearchResult,
@@ -47,6 +48,10 @@ export function RagPanel({
   const [fileStatus, setFileStatus] = useState('');
   const [fileError, setFileError] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showVaultSync, setShowVaultSync] = useState(false);
+  const [vaultPath, setVaultPath] = useState('');
+  const [vaultStatus, setVaultStatus] = useState('');
+  const [vaultBusy, setVaultBusy] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -121,6 +126,15 @@ export function RagPanel({
           <Badge variant="outline">{state.documents.length} files</Badge>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1.5 px-3 text-xs"
+            onClick={() => setShowVaultSync((v) => !v)}
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            Sync Vault
+          </Button>
           <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={refreshGraph}>
             Refresh
           </Button>
@@ -134,6 +148,40 @@ export function RagPanel({
           </Button>
         </div>
       </div>
+
+      {showVaultSync && (
+        <form
+          className="coop-surface flex flex-wrap items-center gap-2 rounded-xl p-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!vaultPath.trim() || vaultBusy) return;
+            setVaultBusy(true);
+            setVaultStatus('');
+            try {
+              const res = await syncLocalVault(vaultPath.trim());
+              setVaultStatus(
+                `Synced ${res.indexedFiles} of ${res.scannedFiles} files from ${res.folder}`
+              );
+              refreshGraph();
+            } catch (err) {
+              setVaultStatus(errorMessage(err, 'Vault sync failed'));
+            } finally {
+              setVaultBusy(false);
+            }
+          }}
+        >
+          <Input
+            value={vaultPath}
+            onChange={(e) => setVaultPath(e.target.value)}
+            placeholder="Path to Obsidian vault or local folder (e.g. D:\Notes\Company)"
+            className="h-9 flex-1 text-sm"
+          />
+          <Button type="submit" size="sm" className="h-9 px-4 text-sm" disabled={vaultBusy || !vaultPath.trim()}>
+            {vaultBusy ? 'Syncing…' : 'Sync'}
+          </Button>
+          {vaultStatus && <p className="w-full text-xs text-muted-foreground">{vaultStatus}</p>}
+        </form>
+      )}
 
       {showAddForm && (
       <form

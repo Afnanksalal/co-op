@@ -1,4 +1,4 @@
-use super::{decisions, ledger, open_ops_store_at, proposals, schedules};
+use super::{connectors, decisions, ledger, open_ops_store_at, proposals, schedules};
 use std::env;
 use uuid::Uuid;
 
@@ -145,6 +145,37 @@ fn decision_traces_and_scheduled_job_dlq_work() {
     let jobs = schedules::list_jobs_with_conn(&conn, 10).unwrap();
     assert_eq!(jobs[0].last_status, "dlq");
     assert!(!jobs[0].enabled);
+
+    drop(conn);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn action_connectors_save_list_and_reject_invalid_urls() {
+    let path = temp_db();
+    let conn = open_ops_store_at(&path).expect("open ops db");
+
+    let c1 = connectors::save_connector_with_conn(
+        &conn,
+        "#founders Slack",
+        "slack",
+        "https://hooks.slack.com/services/T00/B00/XXX",
+    )
+    .expect("save slack connector");
+    assert_eq!(c1.kind, "slack");
+    assert!(c1.enabled);
+
+    let err = connectors::save_connector_with_conn(
+        &conn,
+        "Bad",
+        "webhook",
+        "javascript:alert(1)",
+    );
+    assert!(err.is_err());
+
+    let listed = connectors::list_connectors_with_conn(&conn, 10).expect("list");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, c1.id);
 
     drop(conn);
     let _ = std::fs::remove_file(path);

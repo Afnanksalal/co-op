@@ -9,10 +9,9 @@
 - Record every billing state transition in `license_events` without logging raw keys or tokens.
 - Add Deno unit tests for webhook signature verification and idempotent event replay.
 
-#### [ ] Native MCP Tool Connector
-- Introduce an explicit, opt-in local Model Context Protocol (MCP) client in `frontend/src-tauri/src/agent_runtime/` so approved agent proposals can invoke customer-configured local tools (e.g., filesystem, calendar, or CRM connectors).
-- Route every mutating MCP tool invocation through the `ops.db` Morning Approval Queue and immutable execution receipts.
-- Surface configured connectors in Settings only once a working runtime consumer is wired.
+#### [ ] Native Stdio MCP Client & Tool Discovery
+- Extend the shipped HTTP Action Connectors (`ops_store/connectors.rs`, `trigger_webhook`) with a local stdio MCP client for dynamic tool discovery and multi-step schemas (filesystem, calendar, CRM).
+- Continue routing every mutating MCP tool invocation through the `ops.db` Morning Approval Queue and immutable execution receipts.
 
 #### [ ] macOS & Linux Signed Release Installers
 - Add GitHub Actions release workflows for signed and notarized macOS (`.dmg` / universal `.app`) and Linux (`.AppImage` / `.deb`) Tauri bundles alongside Windows NSIS/MSI builds.
@@ -51,3 +50,4 @@ All prior hardening items (#9–#20) are complete and shipped in v1.1.0 / v2.0.0
 - [x] **[V2]** Shipped interactive desktop UI (`⌘K` Command Palette, `⌘J` Copilot Drawer, 2D Spatial Knowledge Graph canvas, interactive charts).
 - [x] **[V2]** Migrated cloud license control plane to Supabase Edge Functions + Postgres RLS + Ed25519 entitlement signing.
 - [x] **[V2]** Resolved 25 Dependabot security advisories across npm and Cargo dependencies.
+- [x] **[V2]** Added Action Connectors (Slack, Discord, n8n, MCP HTTP, Webhook + approval-gated `trigger_webhook`) and Local Folder / Obsidian Vault Sync into the Spatial Knowledge Graph.

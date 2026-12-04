@@ -60,7 +60,9 @@ Every workflow is local-first. The cloud license Edge Function is contacted only
 
 Beyond interactive chat and work plans, Co-Op V2 includes a local operational runtime for structured, auditable autonomy:
 
-- **Morning Approval Queue (`ops_store/proposals.rs`, `agent_runtime/planner.rs`, `agent_runtime/executor.rs`)**: Agent proposals for side-effecting or high-impact work are staged in `ops.db` for explicit owner approval before execution, writing immutable execution receipts on completion.
+- **Morning Approval Queue (`ops_store/proposals.rs`, `agent_runtime/planner.rs`, `agent_runtime/executor.rs`)**: Agent proposals for side-effecting or high-impact work (`upsert_lead`, `save_decision_trace`, `create_watchlist_alert`, `trigger_webhook`) are staged in `ops.db` for explicit owner approval before execution, writing immutable execution receipts on completion.
+- **Action Connectors (`ops_store/connectors.rs`, `trigger_webhook`)**: Customer-configured outbound webhooks and HTTP connectors (Slack, Discord, n8n, MCP HTTP, generic webhooks) stored locally in `ops.db`. Every outbound trigger is staged in the approval queue and executed only after owner approval, with a `Test` ping action in Ops & Approvals.
+- **Local Folder / Obsidian Vault Sync (`agent_runtime/vault.rs`)**: Safe recursive ingestion of local markdown, text, CSV, and JSON folders (skipping `.git`, `node_modules`, `.obsidian`, `target`, `.next`, `dist`; capped at 60 files / 512 KB per file) directly into the local SQLite knowledge store and Spatial Knowledge Graph.
 - **Monthly Cloud Spend Caps & Token Ledger (`ops_store/ledger.rs`)**: Every provider call records token usage and estimated cost in `ops.db`. Owners configure a monthly cloud spend cap with a warning threshold and a 100% hard stop; local Ollama calls always record at \$0 and are never blocked by the cloud cap.
 - **Company Brain Decision Traces (`ops_store/decisions.rs`)**: Captures structured rationale, context sources, and outcome links for key business decisions.
 - **Scheduled Background Heartbeats & DLQ (`ops_store/schedules.rs`, `agent_runtime/scheduler.rs`)**: Runs recurring owner-configured checks on a schedule, routing failed runs to a dead-letter queue (DLQ) with visible recovery status instead of silent drops.
@@ -303,6 +305,6 @@ These features are out of scope by design. Do not implement them without a produ
 - **Streaming extra review passes:** The primary Ask answer streams tokens. A2A/council review stays a unary call.
 - **Multi-provider fan-out:** Co-Op uses one provider per request. Sending the same prompt to multiple providers simultaneously is explicitly avoided to reduce cost and complexity.
 - **Cloud vector database:** All embeddings live in local SQLite. There is no Pinecone/Weaviate/Qdrant integration.
-- **Connections / integrations tab:** The legacy settings UI surface for unused MCP/webhook/notion/crm records was removed because no runtime consumer reads `state.integrations`. Re-add only when a concrete consumer (such as a native MCP tool connector) is wired into `agent_runtime/`.
+- **Legacy Settings Connections tab:** The legacy settings UI surface for unused `state.integrations` records was replaced by working **Action Connectors** inside **Ops & Approvals** (`ops_store/connectors.rs` + `trigger_webhook` staged execution in `agent_runtime/executor.rs`).
 - **Automatic email sending without preview:** Campaign emails require per-draft preview. Batch send requires a second Confirm send click (`confirmSend`). There is no silent auto-send.
 - **Owner-facing embedding model selector:** Provider embedding calls pick a dedicated embedding model automatically. There is no separate Settings control for embedding model names.

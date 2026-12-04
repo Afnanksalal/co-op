@@ -1,3 +1,4 @@
+pub mod connectors;
 pub mod decisions;
 pub mod ledger;
 pub mod proposals;
@@ -137,6 +138,7 @@ pub struct OpsOverview {
     pub recent_usage: Vec<TokenUsageEntry>,
     pub decision_traces: Vec<DecisionTrace>,
     pub scheduled_jobs: Vec<ScheduledJob>,
+    pub connectors: Vec<connectors::ActionConnector>,
 }
 
 pub fn open_ops_store(app: &AppHandle) -> Result<Connection, String> {
@@ -172,5 +174,6 @@ pub fn load_ops_overview(app: &AppHandle) -> Result<OpsOverview, String> {
         recent_usage: ledger::list_recent_usage_with_conn(&conn, 50)?,
         decision_traces: decisions::list_decisions_with_conn(&conn, 100)?,
         scheduled_jobs: schedules::list_jobs_with_conn(&conn, 100)?,
+        connectors: connectors::list_connectors_with_conn(&conn, 100)?,
     })
 }

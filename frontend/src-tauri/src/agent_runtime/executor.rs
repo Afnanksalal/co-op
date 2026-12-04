@@ -4,6 +4,7 @@ use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::ops_store::{
+    connectors::{get_connector, update_connector_status},
     decisions::{create_decision_trace, NewDecisionTrace},
     proposals::{
         get_proposal, mark_proposal_executed, mark_proposal_failed, record_receipt,
@@ -11,6 +12,7 @@ use crate::ops_store::{
     schedules::upsert_scheduled_job,
     StagedProposal,
 };
+use crate::providers::http_client;
 use crate::storage::{load_or_create_state, save_state};
 use crate::types::{Alert, Lead};
 
@@ -54,6 +56,16 @@ struct CreateAlertPayload {
     query: String,
     #[serde(default = "default_cadence")]
     cadence: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TriggerWebhookPayload {
+    connector: String,
+    #[serde(default)]
+    message: String,
+    #[serde(default)]
+    data: serde_json::Value,
 }
 
 fn default_cadence() -> String {
@@ -187,6 +199,37 @@ async fn execute_tool_payload(
                 true,
             );
             Ok(format!("Created watchlist alert '{}' ({})", name, cadence))
+        }
+        "trigger_webhook" => {
+            let payload: TriggerWebhookPayload = serde_json::from_str(&proposal.payload_json)
+                .map_err(|e| format!("Invalid trigger_webhook payload: {e}"))?;
+            let connector = get_connector(app, &payload.connector)?
+                .ok_or_else(|| format!("Connector '{}' not found.", payload.connector))?;
+            let body = if connector.kind == "slack" {
+                serde_json::json!({ "text": payload.message })
+            } else if connector.kind == "discord" {
+                serde_json::json!({ "content": payload.message })
+            } else {
+                serde_json::json!({
+                    "source": "co-op",
+                    "connector": connector.name,
+                    "message": payload.message,
+                    "data": payload.data,
+                })
+            };
+            let res = http_client()?
+                .post(&connector.endpoint_url)
+                .json(&body)
+                .send()
+                .await
+                .map_err(|e| format!("Webhook request failed: {e}"))?;
+            let status_code = res.status().as_u16();
+            let status_label = format!("HTTP {status_code}");
+            let _ = update_connector_status(app, &connector.id, &status_label);
+            if !res.status().is_success() {
+                return Err(format!("Connector '{}' returned {status_label}", connector.name));
+            }
+            Ok(format!("Delivered payload to '{}' ({status_label})", connector.name))
         }
         other => Err(format!("Unsupported staged tool '{}'", other)),
     }

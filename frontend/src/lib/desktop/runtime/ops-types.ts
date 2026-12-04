@@ -87,6 +87,29 @@ export interface ScheduledJob {
   createdAt: string;
 }
 
+export interface ActionConnector {
+  id: string;
+  name: string;
+  kind: 'slack' | 'discord' | 'n8n' | 'mcp_http' | 'webhook' | string;
+  endpointUrl: string;
+  enabled: boolean;
+  lastStatus: string | null;
+  createdAt: string;
+}
+
+export interface SaveConnectorRequest {
+  name: string;
+  kind: string;
+  endpointUrl: string;
+}
+
+export interface VaultSyncResult {
+  folder: string;
+  scannedFiles: number;
+  indexedFiles: number;
+  skippedFiles: number;
+}
+
 export interface OpsOverview {
   proposals: StagedProposal[];
   receipts: ExecutionReceipt[];
@@ -94,6 +117,7 @@ export interface OpsOverview {
   recentUsage: TokenUsageEntry[];
   decisionTraces: DecisionTrace[];
   scheduledJobs: ScheduledJob[];
+  connectors: ActionConnector[];
 }
 
 export interface StageProposalRequest {

@@ -12,6 +12,7 @@ const ALLOWED_TOOLS: &[&str] = &[
     "upsert_lead",
     "save_decision_trace",
     "create_watchlist_alert",
+    "trigger_webhook",
 ];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -40,14 +41,15 @@ pub struct ExtractedProposals {
 /// System prompt addendum teaching the model how to stage real operational mutations
 /// without fabricating execution. Works identically across Ollama and OpenAI-compatible models.
 pub fn tool_staging_instructions() -> &'static str {
-    "When the owner asks to add a prospect/lead, record a formal company decision, or create a scheduled watchlist alert, \
-DO NOT claim it is already saved. Instead, append a structured proposal block at the end of your response using:\n\
+    "When the owner asks to add a prospect/lead, record a formal company decision, create a scheduled watchlist alert, or send a message/payload to an external connector (Slack, Discord, n8n, MCP HTTP, webhook), \
+DO NOT claim it is already saved or sent. Instead, append a structured proposal block at the end of your response using:\n\
 [[COOP_PROPOSAL]]\n\
-{\"toolName\":\"upsert_lead|save_decision_trace|create_watchlist_alert\",\"title\":\"Short title\",\"summary\":\"Why this action is staged\",\"riskTier\":\"low|medium|high\",\"payload\":{...}}\n\
+{\"toolName\":\"upsert_lead|save_decision_trace|create_watchlist_alert|trigger_webhook\",\"title\":\"Short title\",\"summary\":\"Why this action is staged\",\"riskTier\":\"low|medium|high\",\"payload\":{...}}\n\
 [[/COOP_PROPOSAL]]\n\
 Payloads: upsert_lead={name,company,email,website,niche,location,notes}; \
 save_decision_trace={title,decision,rationale,constraints,alternatives,owner}; \
-create_watchlist_alert={name,query,cadence:\"daily|weekly|manual\"}. \
+create_watchlist_alert={name,query,cadence:\"daily|weekly|manual\"}; \
+trigger_webhook={connector,message,data}. \
 Only emit blocks when the owner explicitly asks for an operational action or decision record."
 }
 
@@ -126,6 +128,13 @@ fn parse_and_validate_proposal(json_str: &str) -> Result<RawAgentProposal, Strin
             let query = parsed.payload.get("query").and_then(|v| v.as_str()).unwrap_or("").trim();
             if name.is_empty() || query.is_empty() {
                 return Err("create_watchlist_alert requires name and query".to_string());
+            }
+        }
+        "trigger_webhook" => {
+            let connector = parsed.payload.get("connector").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let message = parsed.payload.get("message").and_then(|v| v.as_str()).unwrap_or("").trim();
+            if connector.is_empty() || message.is_empty() {
+                return Err("trigger_webhook requires connector and message".to_string());
             }
         }
         _ => return Err("Unsupported tool".to_string()),
@@ -241,5 +250,18 @@ mod tests {
         assert!(instructions.contains("upsert_lead"));
         assert!(instructions.contains("save_decision_trace"));
         assert!(instructions.contains("create_watchlist_alert"));
+        assert!(instructions.contains("trigger_webhook"));
+    }
+
+    #[test]
+    fn extracts_trigger_webhook_proposal_and_validates_fields() {
+        let raw = "Ready to post.\n[[COOP_PROPOSAL]]{\"toolName\":\"trigger_webhook\",\"title\":\"Notify #founders\",\"riskTier\":\"high\",\"payload\":{\"connector\":\"#founders Slack\",\"message\":\"Weekly KPI digest ready\"}}[[/COOP_PROPOSAL]]";
+        let res = extract_proposals(raw);
+        assert_eq!(res.valid_proposals.len(), 1);
+        assert_eq!(res.valid_proposals[0].tool_name, "trigger_webhook");
+        assert_eq!(res.rejected_count, 0);
+
+        let invalid = "[[COOP_PROPOSAL]]{\"toolName\":\"trigger_webhook\",\"title\":\"Bad\",\"payload\":{\"connector\":\"#founders\"}}[[/COOP_PROPOSAL]]";
+        assert_eq!(extract_proposals(invalid).rejected_count, 1);
     }
 }

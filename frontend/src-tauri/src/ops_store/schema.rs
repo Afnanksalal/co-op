@@ -97,6 +97,16 @@ pub(crate) fn init_schema(conn: &Connection) -> Result<(), String> {
 
         CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_due
           ON scheduled_jobs(enabled, next_run_at ASC);
+
+        CREATE TABLE IF NOT EXISTS action_connectors (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          endpoint_url TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          last_status TEXT,
+          created_at TEXT NOT NULL
+        );
         ",
     )
     .map_err(|error| format!("Failed to initialize ops database schema: {error}"))
