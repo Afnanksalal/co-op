@@ -6,21 +6,25 @@ import { ArrowLeft, CheckCircle, DownloadSimple, Key, ShieldCheck } from '@phosp
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
-const releaseDownloadsUrl =
-  process.env.NEXT_PUBLIC_DOWNLOAD_URL || 'https://github.com/Afnanksalal/co-op/releases';
+const RELEASE_VERSION = '2.0.0';
+const RELEASE_TAG = `v${RELEASE_VERSION}`;
+const RELEASE_BASE = `https://github.com/Afnanksalal/co-op/releases/download/${RELEASE_TAG}`;
+const RELEASE_PAGE_URL =
+  process.env.NEXT_PUBLIC_DOWNLOAD_URL ||
+  `https://github.com/Afnanksalal/co-op/releases/tag/${RELEASE_TAG}`;
 
 const downloads = [
   {
-    name: 'Windows installer',
-    description: 'Recommended for most business users.',
-    href: releaseDownloadsUrl,
-    cta: 'Open release downloads',
+    name: 'Windows installer (.exe)',
+    description: `Co-Op Desktop v${RELEASE_VERSION} for Windows 10/11 (x64). Recommended for most business owners.`,
+    href: `${RELEASE_BASE}/Co-Op_${RELEASE_VERSION}_x64-setup.exe`,
+    cta: `Download v${RELEASE_VERSION} (.exe)`,
   },
   {
-    name: 'Managed deployment package',
-    description: 'Use this for managed device deployment and internal software catalogs.',
-    href: releaseDownloadsUrl,
-    cta: 'Open packages',
+    name: 'Managed deployment package (.msi)',
+    description: `Co-Op Desktop v${RELEASE_VERSION} MSI installer for managed devices and internal software catalogs.`,
+    href: `${RELEASE_BASE}/Co-Op_${RELEASE_VERSION}_x64_en-US.msi`,
+    cta: `Download v${RELEASE_VERSION} (.msi)`,
   },
 ];
 
@@ -57,7 +61,7 @@ export default function DownloadPage() {
         <div className="mb-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Badge variant="secondary" className="mb-4">
-              Desktop software
+              Desktop software · v{RELEASE_VERSION}
             </Badge>
             <h1 className="text-4xl font-semibold tracking-normal">Download Co-Op Desktop</h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">
@@ -112,6 +116,9 @@ export default function DownloadPage() {
             <Link href="/account">
               <Button variant="outline">Manage account</Button>
             </Link>
+            <a href={RELEASE_PAGE_URL} target="_blank" rel="noopener noreferrer">
+              <Button variant="ghost">Release notes &amp; SHA-256 checksums</Button>
+            </a>
           </div>
         </section>
       </div>

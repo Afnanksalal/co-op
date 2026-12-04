@@ -2,7 +2,7 @@ pub const STATE_FILE: &str = "state.json";
 pub const STATE_SCHEMA_VERSION: u32 = 2;
 pub const DEFAULT_CLOUD_URL: &str = match option_env!("COOP_CLOUD_URL") {
     Some(value) => value,
-    None => "https://api.co-op.software",
+    None => "https://unxgwuungnwkguqvkgzo.supabase.co/functions/v1",
 };
 pub const DEFAULT_OLLAMA_URL: &str = "http://localhost:11434";
 /// The only currently supported web research provider.
@@ -40,4 +40,4 @@ pub const MAX_PITCH_DECKS: usize = 250;
 pub const MAX_CAP_TABLES: usize = 250;
 pub const MAX_BOOKMARKS: usize = 1_000;
 pub const MAX_INTEGRATIONS: usize = 250;
-pub const APP_VERSION_FALLBACK: &str = "1.1.0";
+pub const APP_VERSION_FALLBACK: &str = "2.0.0";

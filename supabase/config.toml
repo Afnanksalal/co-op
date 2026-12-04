@@ -6,7 +6,23 @@ port = 54321
 
 [db]
 port = 54322
-major_version = 15
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "https://co-op.software"
+additional_redirect_urls = [
+  "https://co-op.software/**",
+  "http://localhost:3000/**",
+]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[auth.external.google]
+enabled = false
 
 [functions.licenses]
 # Device endpoints (activate, heartbeat, deactivate, health) authenticate via

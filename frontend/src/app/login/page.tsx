@@ -3,13 +3,12 @@
 import { FormEvent, Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Envelope, GoogleLogo, Lock } from '@phosphor-icons/react';
+import { ArrowRight, Envelope, Lock } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LandingBackground } from '@/components/ui/background';
-import { isTauriRuntime } from '@/lib/desktop/runtime';
 import { clearAllAuthStorage, createClient } from '@/lib/supabase/client';
 
 function safeNext(value: string | null, fallback: string): string {
@@ -54,33 +53,18 @@ function LoginContent() {
     return () => subscription.unsubscribe();
   }, [router, searchParams]);
 
-  async function handleGoogleSignIn() {
-    setIsLoading(true);
-    const supabase = createClient();
-    const isTauri = isTauriRuntime();
-    const next = safeNext(searchParams.get('next'), isTauri ? '/activate' : '/account');
-
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}${isTauri ? '/auth/tauri-callback' : '/auth/callback'}?next=${encodeURIComponent(next)}`,
-      },
-    });
-
-    if (error) {
-      toast.error(error.message);
-      setIsLoading(false);
-    }
-  }
-
   async function handleEmailAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsLoading(true);
     const supabase = createClient();
     const next = safeNext(searchParams.get('next'), '/account');
+    const cleanEmail = email.trim().toLowerCase();
 
     if (isSignUp) {
-      const { data, error } = await supabase.auth.signUp({ email, password });
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+      });
       if (error) {
         toast.error(error.message);
         setIsLoading(false);
@@ -90,11 +74,25 @@ function LoginContent() {
       if (data.session) {
         toast.success('Account created');
         router.replace(next);
+        return;
+      }
+
+      // Fallback sign-in immediately when autoconfirm is active
+      const signInRes = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+      if (signInRes.error) {
+        toast.error(signInRes.error.message);
       } else {
-        toast.success('Check your email to finish setting up your account');
+        toast.success('Account created');
+        router.replace(next);
       }
     } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
       if (error) {
         toast.error(error.message);
       } else {
@@ -166,25 +164,6 @@ function LoginContent() {
           </div>
 
           <div className="space-y-6">
-            <Button
-              variant="outline"
-              className="h-11 w-full"
-              onClick={() => void handleGoogleSignIn()}
-              disabled={isLoading}
-            >
-              <GoogleLogo weight="bold" className="h-5 w-5" />
-              Continue with Google
-            </Button>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border/50" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-3 text-muted-foreground">Or</span>
-              </div>
-            </div>
-
             <form onSubmit={handleEmailAuth} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -193,6 +172,8 @@ function LoginContent() {
                   <Input
                     id="email"
                     type="email"
+                    autoComplete="email"
+                    placeholder="you@company.com"
                     className="pl-10"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
@@ -208,6 +189,8 @@ function LoginContent() {
                   <Input
                     id="password"
                     type="password"
+                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                    placeholder={isSignUp ? 'At least 6 characters' : 'Your password'}
                     className="pl-10"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
