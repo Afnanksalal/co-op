@@ -3,7 +3,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::providers::{ensure_success, http_client};
+use crate::providers::{effective_openai_temperature, ensure_success, http_client};
 use crate::types::ModelSettings;
 use crate::validation::sanitize_http_base_url;
 
@@ -32,7 +32,8 @@ struct OllamaStreamOptions {
 struct OpenAiStreamRequest<'a> {
     model: &'a str,
     messages: Vec<ChatMessage<'a>>,
-    temperature: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f32>,
     max_tokens: u32,
     stream: bool,
 }
@@ -233,7 +234,7 @@ async fn stream_openai(
     };
     let request = OpenAiStreamRequest {
         model: &settings.openai_model,
-        temperature: temperature.unwrap_or(0.2),
+        temperature: effective_openai_temperature(&settings.openai_model, temperature),
         max_tokens: effective_max_tokens,
         stream: true,
         messages: vec![

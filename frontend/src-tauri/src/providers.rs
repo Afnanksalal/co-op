@@ -70,8 +70,32 @@ struct OllamaMessage {
 struct OpenAiChatRequest<'a> {
     model: &'a str,
     messages: Vec<ChatMessage<'a>>,
-    temperature: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f32>,
     max_tokens: u32,
+}
+
+/// Newer adaptive-thinking / reasoning models (Claude 5+, OpenAI o1/o3/o4/gpt-5)
+/// reject the `temperature` parameter with HTTP 400.
+pub(crate) fn effective_openai_temperature(model: &str, requested: Option<f32>) -> Option<f32> {
+    let lower = model.trim().to_ascii_lowercase();
+    let disallows_temp = lower.contains("claude-sonnet-5")
+        || lower.contains("claude-opus-5")
+        || lower.contains("claude-haiku-5")
+        || lower.contains("claude-fable-5")
+        || lower.starts_with("o1")
+        || lower.starts_with("o3")
+        || lower.starts_with("o4")
+        || lower.starts_with("gpt-5")
+        || lower.contains("/o1")
+        || lower.contains("/o3")
+        || lower.contains("/o4")
+        || lower.contains("/gpt-5");
+    if disallows_temp {
+        None
+    } else {
+        Some(requested.unwrap_or(0.2))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -242,7 +266,7 @@ pub async fn call_openai_compatible_with_usage(
 
     let request = OpenAiChatRequest {
         model: &settings.openai_model,
-        temperature: temperature.unwrap_or(0.2),
+        temperature: effective_openai_temperature(&settings.openai_model, temperature),
         max_tokens: effective_max_tokens,
         messages: vec![
             ChatMessage {
@@ -865,5 +889,15 @@ Useful text
         assert!(!cleaned.contains("---"));
         assert!(!cleaned.contains("###"));
         assert!(cleaned.contains("Useful text"));
+    }
+
+    #[test]
+    fn omits_temperature_for_claude_5_and_reasoning_models() {
+        assert_eq!(super::effective_openai_temperature("claude-sonnet-5-5", Some(0.2)), None);
+        assert_eq!(super::effective_openai_temperature("claude-opus-5-0", Some(0.7)), None);
+        assert_eq!(super::effective_openai_temperature("o3-mini", Some(0.2)), None);
+        assert_eq!(super::effective_openai_temperature("gpt-5", Some(0.5)), None);
+        assert_eq!(super::effective_openai_temperature("gpt-4.1-mini", Some(0.2)), Some(0.2));
+        assert_eq!(super::effective_openai_temperature("gpt-4.1-mini", None), Some(0.2));
     }
 }
