@@ -54,7 +54,14 @@ export function HistoryPanel({
 
   const [objective, setObjective] = useState('');
 
-  const [latestRun, setLatestRun] = useState<WorkflowRun | null>(state.workflowRuns[0] ?? null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(
+    state.workflowRuns[0]?.id ?? null
+  );
+
+  const latestRun =
+    (selectedRunId ? state.workflowRuns.find((run) => run.id === selectedRunId) : null) ??
+    state.workflowRuns[0] ??
+    null;
 
   const visibleRuns = latestRun
     ? state.workflowRuns.filter((run) => run.id !== latestRun.id)
@@ -66,6 +73,7 @@ export function HistoryPanel({
     try {
       if (action === 'approve') await approveWorkflowRun(runId);
       else await rejectWorkflowRun(runId);
+      setSelectedRunId(runId);
       await refresh();
       setMessage(action === 'approve' ? 'Plan approved.' : 'Plan rejected.');
     } catch (error) {
@@ -92,7 +100,7 @@ export function HistoryPanel({
             try {
               const run = await runBusinessWorkflow({ workflowType, objective });
 
-              setLatestRun(run);
+              setSelectedRunId(run.id);
 
               await refresh();
 

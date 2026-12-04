@@ -221,22 +221,20 @@ fn store_secret(
     slot: SecretSlot,
     value: &str,
 ) -> Result<(), String> {
-    let file_result = store_file_secret(app, install_id, slot, value);
-    let keyring_result = store_keyring_secret(install_id, slot, value);
-
-    if file_result.is_ok() || keyring_result.is_ok() {
-        Ok(())
-    } else {
-        Err(format!(
-            "Failed to store {} in secure storage: {}; {}",
-            slot.as_str(),
-            file_result
-                .err()
-                .unwrap_or_else(|| "encrypted local storage unavailable".to_string()),
-            keyring_result
-                .err()
-                .unwrap_or_else(|| "OS credential storage unavailable".to_string())
-        ))
+    match store_keyring_secret(install_id, slot, value) {
+        Ok(()) => {
+            // Remove any stale fallback file entry once OS credential storage succeeds.
+            let _ = delete_file_secret(app, install_id, slot);
+            Ok(())
+        }
+        Err(keyring_err) => store_file_secret(app, install_id, slot, value).map_err(|file_err| {
+            format!(
+                "Failed to store {} in secure storage: {}; {}",
+                slot.as_str(),
+                keyring_err,
+                file_err
+            )
+        }),
     }
 }
 

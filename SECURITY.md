@@ -37,6 +37,15 @@ The cloud backend must not receive customer workflow prompts, model outputs, com
 - Rust audit and clippy checks are part of release checks.
 - Hosted production web builds block `/desktop` and `/local` routes so the installed software is not exposed as a public web dashboard.
 
+## Local Secret Threat Model
+
+Co-Op treats the OS keyring (Windows Credential Manager, macOS Keychain, Linux Secret Service) as the primary store for high-value credentials (provider API keys, activation tokens, and email service keys).
+
+- **OS Keyring First:** Secrets are written to the OS keyring first. When OS keyring storage succeeds, any stale fallback entry in `secrets.json` is deleted. If both stores contain a value, the OS keyring always takes precedence.
+- **File-Backed Storage Fallback:** An AES-256-GCM encrypted file (`secrets.json`) is used **only** when the OS credential store is unavailable (e.g. headless environments or broken credential services). Its key is derived from `SHA-256(service | install_id | machine_fingerprint)`, which is **not** hardware-bound (no TPM/Secure Enclave guarantee); an attacker with read access to the local user's app data directory and machine environment can derive it.
+- **Guardrail Privacy:** Production guardrail logs record only safe operational metadata (action, rule category, risk flags) and never raw user inputs, prompt snippets, file contents, or secret tokens.
+- **Non-Goals:** Local attackers with root/administrator access or full process-level control over the local user account.
+
 ## Secret Handling Rules
 
 Never log, commit, paste into issues, or serialize:

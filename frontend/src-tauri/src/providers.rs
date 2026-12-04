@@ -388,7 +388,9 @@ struct OpenAiBatchEmbeddingRequest<'a> {
     input: Vec<&'a str>,
 }
 
-/// Embed multiple texts in a single HTTP call (OpenAI-compatible) or
+const MAX_EMBEDDING_BATCH_SIZE: usize = 64;
+
+/// Embed multiple texts in chunked HTTP calls (OpenAI-compatible) or
 /// sequentially (Ollama). Returns one vector per input text.
 pub async fn call_embedding_batch(
     settings: &ModelSettings,
@@ -412,36 +414,41 @@ pub async fn call_embedding_batch(
                 .filter(|v| !v.trim().is_empty())
                 .ok_or_else(|| "OpenAI-compatible provider selected but no API key is saved".to_string())?;
             let model = openai_embedding_model(settings);
-            let request = OpenAiBatchEmbeddingRequest {
-                model: &model,
-                input: texts.to_vec(),
-            };
             let openai_base_url = sanitize_http_base_url(
                 &settings.openai_base_url,
                 true,
                 false,
                 "OpenAI-compatible URL",
             )?;
-            let response = http_client()?
-                .post(format!("{}/embeddings", openai_base_url))
-                .bearer_auth(api_key)
-                .json(&request)
-                .send()
-                .await
-                .map_err(|e| format!("Batch embedding request failed: {e}"))?;
-            let response = ensure_success(response, "OpenAI-compatible batch embeddings").await?;
-            let body = response
-                .json::<OpenAiEmbeddingResponse>()
-                .await
-                .map_err(|e| format!("Batch embedding response was not valid JSON: {e}"))?;
-            if body.data.len() != texts.len() {
-                return Err(format!(
-                    "Batch embedding returned {} vectors for {} inputs",
-                    body.data.len(),
-                    texts.len()
-                ));
+            let client = http_client()?;
+            let mut all_embeddings = Vec::with_capacity(texts.len());
+            for chunk in texts.chunks(MAX_EMBEDDING_BATCH_SIZE) {
+                let request = OpenAiBatchEmbeddingRequest {
+                    model: &model,
+                    input: chunk.to_vec(),
+                };
+                let response = client
+                    .post(format!("{}/embeddings", openai_base_url))
+                    .bearer_auth(api_key)
+                    .json(&request)
+                    .send()
+                    .await
+                    .map_err(|e| format!("Batch embedding request failed: {e}"))?;
+                let response = ensure_success(response, "OpenAI-compatible batch embeddings").await?;
+                let body = response
+                    .json::<OpenAiEmbeddingResponse>()
+                    .await
+                    .map_err(|e| format!("Batch embedding response was not valid JSON: {e}"))?;
+                if body.data.len() != chunk.len() {
+                    return Err(format!(
+                        "Batch embedding returned {} vectors for {} inputs",
+                        body.data.len(),
+                        chunk.len()
+                    ));
+                }
+                all_embeddings.extend(body.data.into_iter().map(|d| d.embedding));
             }
-            Ok(body.data.into_iter().map(|d| d.embedding).collect())
+            Ok(all_embeddings)
         }
         provider => Err(format!("Unsupported embedding provider: {provider}")),
     }
@@ -655,7 +662,7 @@ pub(crate) async fn ensure_success(
     }
 }
 
-fn sanitize_provider_error(value: &str) -> String {
+pub(crate) fn sanitize_provider_error(value: &str) -> String {
     let compact = value
         .replace(['\n', '\r'], " ")
         .split_whitespace()

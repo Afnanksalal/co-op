@@ -204,7 +204,7 @@ fn store_document_with_conn(
             ",
             params![
                 chunk.id,
-                chunk.document_id,
+                canonical_document_id,
                 document.title,
                 document.source,
                 chunk.content,
@@ -303,7 +303,13 @@ struct ReindexProgressEvent {
 pub async fn reindex_stale_embeddings(app: &AppHandle, settings: &ModelSettings) {
     let conn = match open_store(app) {
         Ok(c) => c,
-        Err(_) => return,
+        Err(err) => {
+            let _ = app.emit(
+                "index-warning",
+                format!("Background re-indexing skipped: failed to open local knowledge store ({err})."),
+            );
+            return;
+        }
     };
 
     if let Err(e) = crate::providers::call_embedding(settings, "test").await {
@@ -320,13 +326,25 @@ pub async fn reindex_stale_embeddings(app: &AppHandle, settings: &ModelSettings)
             "SELECT id, content FROM knowledge_chunks WHERE embedding_version = 0 LIMIT 500",
         ) {
             Ok(s) => s,
-            Err(_) => return,
+            Err(err) => {
+                let _ = app.emit(
+                    "index-warning",
+                    format!("Background re-indexing skipped: failed to prepare query ({err})."),
+                );
+                return;
+            }
         };
         let mapped = match stmt.query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         }) {
             Ok(rows) => rows,
-            Err(_) => return,
+            Err(err) => {
+                let _ = app.emit(
+                    "index-warning",
+                    format!("Background re-indexing skipped: failed to read stale chunks ({err})."),
+                );
+                return;
+            }
         };
         let chunks: Vec<(String, String)> = mapped.filter_map(|row| row.ok()).collect();
         chunks
@@ -358,6 +376,7 @@ pub async fn reindex_stale_embeddings(app: &AppHandle, settings: &ModelSettings)
         let texts: Vec<String> = batch.iter().map(|(_, content)| content.clone()).collect();
         let embedded = embed_batch(Some(app), settings, &texts).await;
         if embedded.space != EmbeddingSpace::Provider {
+            errors += batch.len();
             processed += batch.len();
             emit_progress(app, processed, errors, "chunks");
             continue;
@@ -380,6 +399,14 @@ pub async fn reindex_stale_embeddings(app: &AppHandle, settings: &ModelSettings)
     }
 
     emit_progress(app, total_chunks, errors, "done");
+    if errors > 0 {
+        let _ = app.emit(
+            "index-warning",
+            format!(
+                "Background re-indexing finished with {errors} of {total_chunks} file chunks still on local lexical search."
+            ),
+        );
+    }
     eprintln!(
         "Re-indexed {} file chunks with provider embeddings ({} errors). Memories stay local.",
         total_chunks, errors

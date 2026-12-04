@@ -228,11 +228,7 @@ pub async fn run_agent_chat(
         .map(|k| !k.trim().is_empty())
         .unwrap_or(false)
         && settings.research_provider == crate::constants::DEFAULT_RESEARCH_PROVIDER;
-    eprintln!("[DIAG] web_required={}, use_web={}, firecrawl_ready={}, research_provider={}, firecrawl_key_present={}", 
-        web_required, use_web, firecrawl_ready, settings.research_provider,
-        settings.firecrawl_api_key.is_some());
     if web_required && !use_web && firecrawl_ready {
-        eprintln!("[INFO] Auto-enabling web research: guardrails flagged web_required but toggle was off");
         use_web = true;
     }
     
@@ -273,13 +269,13 @@ pub async fn run_agent_chat(
                 String::new()
             }
         };
-        let safe_research = if crate::guardrails::is_safe_context(&research) {
-            research
-        } else {
-            eprintln!("[DIAG] Web context was dropped by guardrails::is_safe_context! This is why it failed.");
-            web_error = Some("Web research results contained security terms that triggered the safety filter. Since your company analyzes security risks, the competitors' websites triggered the prompt-attack guardrail!".to_string());
-            String::new()
-        };
+        let safe_research = crate::guardrails::sanitize_retrieved_context(&research);
+        if safe_research.trim().is_empty() && !research.trim().is_empty() {
+            web_error = Some(
+                "Web research results were filtered by the prompt-injection safety check."
+                    .to_string(),
+            );
+        }
         let truncated_research = crate::context_manager::truncate_text_to_budget(&safe_research, max_web_chars);
         
         if !truncated_research.trim().is_empty() {
@@ -297,8 +293,6 @@ pub async fn run_agent_chat(
             remaining_chars = remaining_chars.saturating_sub(truncated_research.chars().count() + 30);
         }
     }
-
-    eprintln!("[DIAG] use_web={}, web_required={}, source_context_attached={}, max_web_chars={}", use_web, web_required, source_context_attached, max_web_chars);
 
     let history = if state.chat_sessions[index].messages.len() > 1 {
         let prior_messages = &state.chat_sessions[index].messages[..state.chat_sessions[index].messages.len() - 1];

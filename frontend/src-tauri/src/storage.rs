@@ -1,6 +1,16 @@
 use chrono::{DateTime, Utc};
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Mutex, OnceLock},
+};
 use tauri::{AppHandle, Manager};
+
+static STATE_IO_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+fn state_io_lock() -> &'static Mutex<()> {
+    STATE_IO_LOCK.get_or_init(|| Mutex::new(()))
+}
 
 use crate::constants::{
     MAX_ALERTS, MAX_BOOKMARKS, MAX_CAMPAIGNS, MAX_CAMPAIGN_EMAILS, MAX_CAP_TABLES,
@@ -16,15 +26,21 @@ use crate::types::{
 };
 
 pub fn load_or_create_state(app: &AppHandle) -> Result<DesktopState, String> {
-    let path = state_path(app)?;
-    if !path.exists() {
-        let state = DesktopState::default();
-        save_state(app, &state)?;
-        return Ok(state);
-    }
+    let content = {
+        let _guard = state_io_lock()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let path = state_path(app)?;
+        if !path.exists() {
+            let state = DesktopState::default();
+            save_state_unlocked(app, &state)?;
+            return Ok(state);
+        }
 
-    let content = fs::read_to_string(&path)
-        .map_err(|error| format!("Failed to read local state: {error}"))?;
+        fs::read_to_string(&path)
+            .map_err(|error| format!("Failed to read local state: {error}"))?
+    };
+
     let mut state = serde_json::from_str::<DesktopState>(&content)
         .map_err(|error| format!("Local state is corrupt: {error}"))?;
     repair_state(&mut state);
@@ -38,12 +54,20 @@ pub fn load_or_create_state(app: &AppHandle) -> Result<DesktopState, String> {
 }
 
 pub fn save_state(app: &AppHandle, state: &DesktopState) -> Result<(), String> {
+    let _guard = state_io_lock()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    save_state_unlocked(app, state)
+}
+
+fn save_state_unlocked(app: &AppHandle, state: &DesktopState) -> Result<(), String> {
     let path = state_path(app)?;
     let mut persisted = state.clone();
     normalize_for_persistence(&mut persisted);
     let content = serde_json::to_string_pretty(&persisted)
         .map_err(|error| format!("Failed to serialize local state: {error}"))?;
-    let tmp_path = path.with_extension("json.tmp");
+    let nonce = Utc::now().timestamp_nanos_opt().unwrap_or_default();
+    let tmp_path = path.with_extension(format!("json.{}.{}.tmp", std::process::id(), nonce));
     fs::write(&tmp_path, content)
         .map_err(|error| format!("Failed to write local state: {error}"))?;
     fs::rename(&tmp_path, &path)
@@ -51,7 +75,10 @@ pub fn save_state(app: &AppHandle, state: &DesktopState) -> Result<(), String> {
             fs::remove_file(&path).ok();
             fs::rename(&tmp_path, &path)
         })
-        .map_err(|error| format!("Failed to replace local state atomically: {error}"))
+        .map_err(|error| {
+            let _ = fs::remove_file(&tmp_path);
+            format!("Failed to replace local state atomically: {error}")
+        })
 }
 
 #[tauri::command]
