@@ -37,6 +37,7 @@ import {
   TextArea,
 } from '../shared';
 import { leadName, looksLikeEmail } from '../utils';
+import { FunnelBar } from '../viz/funnel-bar';
 import { CampaignList } from './customers-campaign-list';
 import { EmailDraftsTab } from './customers-email-tab';
 
@@ -72,6 +73,18 @@ export function OutreachPanel({
 
   const [editingLeadId, setEditingLeadId] = useState<string | null>(null);
   const [editingLeadEmail, setEditingLeadEmail] = useState('');
+  const [pipelineStage, setPipelineStage] = useState<string>('all');
+
+  const withEmailCount = state.leads.filter((l) => l.email.trim().length > 0).length;
+  const highFitCount = state.leads.filter((l) => l.leadScore >= 70).length;
+  const draftedCount = state.campaignEmails.length;
+  const sentCount = state.campaignEmails.filter((e) => e.status === 'sent').length;
+
+  const filteredLeads = state.leads.filter((item) => {
+    if (pipelineStage === 'email') return item.email.trim().length > 0;
+    if (pipelineStage === 'high_fit') return item.leadScore >= 70;
+    return true;
+  });
 
   async function saveLeadEmail(item: Lead) {
     const ok = await runWithState(
@@ -215,6 +228,21 @@ export function OutreachPanel({
           </div>
           <section className="min-w-0 rounded-lg border border-border/50 bg-card p-5">
             <PanelTitle icon={UsersThree} title="Prospects" />
+            <div className="mb-4">
+              <FunnelBar
+                activeStageId={pipelineStage}
+                onSelectStage={(id) =>
+                  setPipelineStage((cur) => (cur === id ? 'all' : id))
+                }
+                stages={[
+                  { id: 'all', label: 'Discovered', count: state.leads.length, accent: '#18181b' },
+                  { id: 'email', label: 'Has Email', count: withEmailCount, accent: '#2563eb' },
+                  { id: 'high_fit', label: 'High Fit ≥70%', count: highFitCount, accent: '#059669' },
+                  { id: 'drafted', label: 'Drafted', count: draftedCount, accent: '#d97706' },
+                  { id: 'sent', label: 'Sent', count: sentCount, accent: '#7c3aed' },
+                ]}
+              />
+            </div>
             {state.leads.length > 0 && leadsWithoutEmail > 0 && (
               <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm leading-6 text-muted-foreground">
                 <strong className="text-foreground">{leadsWithoutEmail}</strong> of{' '}
@@ -224,7 +252,7 @@ export function OutreachPanel({
               </div>
             )}
             <div className="grid gap-3">
-              {state.leads.map((item) => (
+              {filteredLeads.map((item) => (
                 <article
                   key={item.id}
                   className="rounded-lg border border-border/50 bg-background p-4"

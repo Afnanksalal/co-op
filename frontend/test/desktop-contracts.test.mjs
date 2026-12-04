@@ -65,3 +65,39 @@ test('Rust runtime commands exposed in commands.ts are registered in src-tauri/s
     );
   }
 });
+
+test('interactive OS chrome (CommandPalette ⌘K, CopilotDrawer ⌘J, and live SVG visualizations) are wired', () => {
+  const shellSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/local-coop-shell.tsx'),
+    'utf8'
+  );
+  const filesSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/panels/files.tsx'),
+    'utf8'
+  );
+  const calcSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/tools/calculators.tsx'),
+    'utf8'
+  );
+  const ownSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/tools/ownership.tsx'),
+    'utf8'
+  );
+  const custSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/panels/customers.tsx'),
+    'utf8'
+  );
+  const opsSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/desktop/panels/operations.tsx'),
+    'utf8'
+  );
+
+  assert.match(shellSrc, /CommandPalette/);
+  assert.match(shellSrc, /CopilotDrawer/);
+  assert.match(filesSrc, /KnowledgeCanvas/);
+  assert.match(calcSrc, /Sparkline/);
+  assert.match(ownSrc, /DonutChart/);
+  assert.match(custSrc, /FunnelBar/);
+  assert.match(opsSrc, /Sparkline/);
+  assert.match(opsSrc, /DonutChart/);
+});

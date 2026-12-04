@@ -24,6 +24,7 @@ import {
   TextArea,
 } from '../shared';
 import { errorMessage, formatBytes, knowledgeChunkCount } from '../utils';
+import { KnowledgeCanvas } from '../viz/knowledge-canvas';
 
 export function RagPanel({
   state,
@@ -276,17 +277,25 @@ export function RagPanel({
               value={graph && graph.nodes.length > 0 ? 'Ready' : 'Needs profile'}
             />
           </div>
-          <div className="mt-5 grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-            <MemoryBoard
-              nodes={(graph?.nodes ?? []).slice(0, 6)}
-              totalCount={graph?.nodes.length ?? 0}
-            />
-            <RelationshipBoard
-              graph={graph}
-              edges={(graph?.edges ?? []).slice(0, 7)}
-              totalCount={graph?.edges.length ?? 0}
-            />
+          <div className="mt-5">
+            <KnowledgeCanvas graph={graph} />
           </div>
+          <details className="mt-4">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+              Show tabular nodes & edges
+            </summary>
+            <div className="mt-3 grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+              <MemoryBoard
+                nodes={(graph?.nodes ?? []).slice(0, 6)}
+                totalCount={graph?.nodes.length ?? 0}
+              />
+              <RelationshipBoard
+                graph={graph}
+                edges={(graph?.edges ?? []).slice(0, 7)}
+                totalCount={graph?.edges.length ?? 0}
+              />
+            </div>
+          </details>
         </section>
 
         <section className="rounded-lg border border-border bg-card p-5">

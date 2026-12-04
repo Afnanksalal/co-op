@@ -33,9 +33,11 @@ import { RunCard } from './history';
 export function DashboardPanel({
   state,
   onNavigate,
+  onSummonCopilot,
 }: {
   state: DesktopState;
   onNavigate: (view: View) => void;
+  onSummonCopilot?: (seed?: { agentType?: string; prompt?: string }) => void;
 }) {
   const workspaceScore = workspaceCompletion(state.workspace);
   const hasWebSearch = webSearchReady(state);
@@ -310,8 +312,12 @@ export function DashboardPanel({
             <button
               key={advisor.type}
               type="button"
-              onClick={() => onNavigate('chat')}
-              className="rounded-md border border-border/50 bg-background p-4 text-left transition-colors hover:bg-muted/40"
+              onClick={() =>
+                onSummonCopilot
+                  ? onSummonCopilot({ agentType: advisor.type })
+                  : onNavigate('chat')
+              }
+              className="rounded-md border border-border/50 bg-background p-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/40"
             >
               <div className="flex items-center gap-3">
                 <advisor.icon className="h-5 w-5 text-muted-foreground" weight="light" />

@@ -6,11 +6,14 @@ import {
   acknowledgeLocalWarning,
   getActivationState,
   isTauriRuntime,
+  triggerSchedulerTick,
   type DesktopState,
   type ModelSettings,
   type StartupProfile,
 } from '@/lib/desktop/runtime';
 import type { View } from './shell-types';
+import { CommandPalette } from './command-palette';
+import { CopilotDrawer } from './copilot-drawer';
 import { DesktopHeader } from './desktop-header';
 import { DesktopMobileNav, DesktopSidebar } from './desktop-sidebar';
 import { Notice } from './shared';
@@ -50,7 +53,31 @@ export function LocalCoOpShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [screenshotMode, setScreenshotMode] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotSeed, setCopilotSeed] = useState<{ agentType?: string; prompt?: string } | null>(
+    null
+  );
   const runtimeAvailable = isTauriRuntime();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((v) => !v);
+      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
+        event.preventDefault();
+        setCopilotOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  function summonCopilot(seed?: { agentType?: string; prompt?: string }) {
+    if (seed) setCopilotSeed({ ...seed });
+    setCopilotOpen(true);
+  }
 
   const lockedView =
     runtimeAvailable &&
@@ -217,6 +244,8 @@ export function LocalCoOpShell() {
           onRefresh={() => void refresh()}
           onOpenMobileNav={() => setMobileMenuOpen(true)}
           onOpenView={openView}
+          onOpenCommand={() => setCommandOpen(true)}
+          onOpenCopilot={() => summonCopilot()}
         />
 
         <div
@@ -245,7 +274,11 @@ export function LocalCoOpShell() {
             />
           )}
           {!lockedView && view === 'dashboard' && state && (
-            <DashboardPanel state={state} onNavigate={openView} />
+            <DashboardPanel
+              state={state}
+              onNavigate={openView}
+              onSummonCopilot={summonCopilot}
+            />
           )}
           {!lockedView && view === 'activation' && (
             <ActivationPanel state={state} busyAction={busyAction} runWithState={runWithState} />
@@ -309,6 +342,36 @@ export function LocalCoOpShell() {
           {!state && <LoadingWorkbench />}
         </div>
       </section>
+
+      <CommandPalette
+        open={commandOpen}
+        state={state}
+        onClose={() => setCommandOpen(false)}
+        onNavigate={openView}
+        onOpenCopilot={summonCopilot}
+        onTriggerHeartbeat={() => {
+          void triggerSchedulerTick()
+            .then((ran) => {
+              setMessage(ran > 0 ? `Executed ${ran} due scheduled job(s).` : 'No jobs due right now.');
+              return refresh();
+            })
+            .catch((e) => setError(errorMessage(e, 'Heartbeat tick failed')));
+        }}
+      />
+
+      <CopilotDrawer
+        open={copilotOpen}
+        activeView={view}
+        state={state}
+        seed={copilotSeed}
+        onClose={() => setCopilotOpen(false)}
+        onStateUpdated={(next) => {
+          setState(next);
+          setSettings(next.modelSettings);
+          setWorkspace(next.workspace);
+        }}
+        onOpenOps={() => openView('ops')}
+      />
     </main>
   );
 }

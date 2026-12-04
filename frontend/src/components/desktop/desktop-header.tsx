@@ -1,6 +1,14 @@
 'use client';
 
-import { CircleNotch, List, Plugs, ShieldCheck, UserCircle } from '@phosphor-icons/react';
+import {
+  CircleNotch,
+  List,
+  MagnifyingGlass,
+  Plugs,
+  ShieldCheck,
+  TerminalWindow,
+  UserCircle,
+} from '@phosphor-icons/react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +24,8 @@ export function DesktopHeader({
   onRefresh,
   onOpenMobileNav,
   onOpenView,
+  onOpenCommand,
+  onOpenCopilot,
 }: {
   view: View;
   state: DesktopState | null;
@@ -23,6 +33,8 @@ export function DesktopHeader({
   onRefresh: () => void;
   onOpenMobileNav: () => void;
   onOpenView: (view: View) => void;
+  onOpenCommand: () => void;
+  onOpenCopilot: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const title = titleForView(view);
@@ -64,12 +76,24 @@ export function DesktopHeader({
           <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge
-            variant={state?.isUsable ? 'success' : 'warning'}
-            className="hidden sm:inline-flex"
+          <button
+            type="button"
+            onClick={onOpenCommand}
+            className="hidden items-center gap-2 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground sm:inline-flex"
           >
-            {state?.isUsable ? 'Licensed' : 'Activation required'}
-          </Badge>
+            <MagnifyingGlass className="h-3.5 w-3.5" />
+            <span>Jump or run…</span>
+            <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">
+              ⌘K
+            </kbd>
+          </button>
+          <Button size="sm" variant="outline" onClick={onOpenCopilot} className="gap-1.5">
+            <TerminalWindow className="h-3.5 w-3.5" />
+            <span>Copilot</span>
+            <kbd className="hidden rounded border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground lg:inline">
+              ⌘J
+            </kbd>
+          </Button>
           <AccountMenuButton
             state={state}
             busyAction={busyAction}

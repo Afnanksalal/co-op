@@ -27,6 +27,8 @@ import {
 } from '@/lib/desktop/runtime';
 import { DesktopPage, EmptyState, Field, PanelTitle, TextArea } from '../shared';
 import { errorMessage } from '../utils';
+import { DonutChart } from '../viz/donut-chart';
+import { Sparkline } from '../viz/sparkline';
 
 type OpsTab = 'approvals' | 'budget' | 'decisions' | 'heartbeats';
 
@@ -294,8 +296,37 @@ export function OperationsPanel({
             </Button>
           </form>
 
-          <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-            <h3 className="font-medium">Recent Token Ledger</h3>
+          <div className="space-y-4 rounded-lg border border-border bg-card p-5">
+            <h3 className="font-medium">Spend & Token Telemetry</h3>
+            <Sparkline
+              data={[...ops.recentUsage]
+                .reverse()
+                .map((u, idx) => ({
+                  label: `#${idx + 1} · ${u.surface}`,
+                  value: u.totalTokens,
+                  detail: `$${u.estimatedCostUsd.toFixed(5)}`,
+                }))}
+              formatValue={(v) => `${Math.round(v).toLocaleString()} tok`}
+              emptyText="Run Ask or Plans to plot live token telemetry."
+              height={130}
+            />
+            {ops.recentUsage.length > 0 && (
+              <DonutChart
+                centerLabel="Total Runs"
+                centerValue={String(ops.recentUsage.length)}
+                slices={Object.entries(
+                  ops.recentUsage.reduce<Record<string, number>>((acc, item) => {
+                    acc[item.surface] = (acc[item.surface] ?? 0) + item.totalTokens;
+                    return acc;
+                  }, {})
+                ).map(([surface, tokens], idx) => ({
+                  label: surface,
+                  value: tokens,
+                  color: ['#18181b', '#2563eb', '#059669', '#d97706', '#7c3aed'][idx % 5],
+                  detail: `${tokens.toLocaleString()} tok`,
+                }))}
+              />
+            )}
             {ops.recentUsage.length === 0 ? (
               <EmptyState
                 icon={CurrencyDollar}

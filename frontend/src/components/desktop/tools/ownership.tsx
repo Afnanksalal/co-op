@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { deleteCapTable, saveCapTable } from '@/lib/desktop/runtime';
 import { EmptyState, Field, PanelTitle, Rows, TextArea } from '../shared';
+import { DonutChart } from '../viz/donut-chart';
 import type { OwnershipSurfaceProps } from './types';
 
 export function OwnershipSurface({
@@ -70,7 +71,55 @@ export function OwnershipSurface({
           Save scenario
         </Button>
       </form>
-      <div className="space-y-3">
+      <div className="space-y-4">
+        <div className="rounded-lg border border-border/50 bg-card p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">Live Ownership Split</h3>
+            <Badge
+              variant={
+                Math.abs(
+                  capTable.founderOwnershipPercent +
+                    capTable.investorOwnershipPercent +
+                    capTable.optionPoolPercent -
+                    100
+                ) < 0.01
+                  ? 'success'
+                  : 'warning'
+              }
+            >
+              {(
+                capTable.founderOwnershipPercent +
+                capTable.investorOwnershipPercent +
+                capTable.optionPoolPercent
+              ).toFixed(1)}
+              % total
+            </Badge>
+          </div>
+          <DonutChart
+            centerLabel="Post-Money"
+            centerValue={`$${(capTable.postMoneyValuation / 1_000_000).toFixed(1)}M`}
+            slices={[
+              {
+                label: 'Founders',
+                value: Math.max(0, capTable.founderOwnershipPercent),
+                color: '#18181b',
+                detail: `$${Math.round((capTable.postMoneyValuation * capTable.founderOwnershipPercent) / 100).toLocaleString()}`,
+              },
+              {
+                label: 'Investors',
+                value: Math.max(0, capTable.investorOwnershipPercent),
+                color: '#2563eb',
+                detail: `$${Math.round((capTable.postMoneyValuation * capTable.investorOwnershipPercent) / 100).toLocaleString()}`,
+              },
+              {
+                label: 'Option Pool',
+                value: Math.max(0, capTable.optionPoolPercent),
+                color: '#059669',
+                detail: `$${Math.round((capTable.postMoneyValuation * capTable.optionPoolPercent) / 100).toLocaleString()}`,
+              },
+            ]}
+          />
+        </div>
         {state.capTables.map((scenario) => (
           <article
             key={scenario.id}
