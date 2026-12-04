@@ -69,7 +69,7 @@ export function DesktopHeader({
       </header>
 
       <header className="z-30 hidden h-14 shrink-0 items-center justify-between gap-4 border-b border-border/40 bg-background/95 px-6 backdrop-blur md:flex md:px-8">
-        <h1 className="truncate font-serif text-lg font-semibold tracking-normal">
+        <h1 className="truncate font-serif text-xl font-semibold tracking-tight">
           {title}
         </h1>
         <div className="flex items-center gap-2">
@@ -77,19 +77,19 @@ export function DesktopHeader({
             size="sm"
             variant="ghost"
             onClick={onOpenCommand}
-            className="h-8 gap-2 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            className="h-9 gap-2 px-3 text-sm text-muted-foreground hover:text-foreground"
           >
-            <MagnifyingGlass className="h-3.5 w-3.5" />
+            <MagnifyingGlass className="h-4 w-4" />
             <span>Search</span>
-            <kbd className="rounded border border-border/70 px-1 font-mono text-[10px]">⌘K</kbd>
+            <kbd className="rounded border border-border/70 px-1.5 py-0.5 font-mono text-[11px]">⌘K</kbd>
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={onOpenCopilot}
-            className="h-8 gap-1.5 px-3 text-xs"
+            className="h-9 gap-2 px-3.5 text-sm"
           >
-            <TerminalWindow className="h-3.5 w-3.5" />
+            <TerminalWindow className="h-4 w-4" />
             <span>Ask</span>
           </Button>
           <AccountMenuButton

@@ -39,12 +39,12 @@ export function FunnelBar({
             }`}
           >
             <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="truncate text-xs font-medium text-muted-foreground">
                 {stage.label}
               </span>
-              <span className="font-mono text-[10px] text-muted-foreground">{conversion}</span>
+              <span className="font-mono text-xs text-muted-foreground">{conversion}</span>
             </div>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{stage.count}</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">{stage.count}</p>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full transition-all duration-300"

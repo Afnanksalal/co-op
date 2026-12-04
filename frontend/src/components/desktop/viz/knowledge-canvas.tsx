@@ -25,8 +25,8 @@ function kindMeta(kind: string) {
   return KIND_STYLE[kind.toLowerCase()] ?? { dot: '#64748b', label: kind };
 }
 
-const CARD_W = 168;
-const CARD_H = 54;
+const CARD_W = 192;
+const CARD_H = 62;
 
 function computeInitialPositions(nodes: KnowledgeGraphNode[]) {
   const map = new Map<string, { x: number; y: number }>();
@@ -65,7 +65,7 @@ export function KnowledgeCanvas({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState<string>('all');
-  const [zoom, setZoom] = useState(0.92);
+  const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [overrides, setOverrides] = useState<Record<string, { x: number; y: number }>>({});
   const dragRef = useRef<{
@@ -139,7 +139,7 @@ export function KnowledgeCanvas({
               key={k}
               type="button"
               onClick={() => setKindFilter(k)}
-              className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+              className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
                 kindFilter === k
                   ? 'bg-foreground text-background'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -312,11 +312,11 @@ export function KnowledgeCanvas({
                       className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: meta.dot }}
                     />
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                       {meta.label}
                     </span>
                   </div>
-                  <p className="mt-1 truncate text-xs font-medium leading-tight text-foreground">
+                  <p className="mt-1 truncate text-sm font-medium leading-snug text-foreground">
                     {node.label}
                   </p>
                 </div>
@@ -331,11 +331,11 @@ export function KnowledgeCanvas({
             <div className="space-y-3">
               <div>
                 <Badge variant="outline">{kindMeta(selectedNode.nodeType).label}</Badge>
-                <h4 className="mt-2 font-serif text-base font-semibold leading-snug">
+                <h4 className="mt-2 font-serif text-lg font-semibold leading-snug">
                   {selectedNode.label}
                 </h4>
                 {selectedNode.summary && (
-                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
                     {selectedNode.summary}
                   </p>
                 )}

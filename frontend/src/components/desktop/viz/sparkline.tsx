@@ -73,7 +73,7 @@ export function Sparkline({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between text-xs">
+      <div className="flex items-baseline justify-between text-[13px]">
         <span className="font-mono text-muted-foreground">{active.point.label}</span>
         <span className="font-mono font-semibold tabular-nums">
           {formatValue(active.point.value)}
