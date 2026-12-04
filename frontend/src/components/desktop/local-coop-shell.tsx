@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
   acknowledgeLocalWarning,
@@ -248,7 +249,11 @@ export function LocalCoOpShell() {
           onOpenCopilot={() => summonCopilot()}
         />
 
-        <div
+        <motion.div
+          key={view}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.14, ease: 'easeOut' }}
           className={`mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-7 ${
             fixedWorkbench
               ? 'flex-col gap-4 overflow-hidden'
@@ -340,7 +345,7 @@ export function LocalCoOpShell() {
             />
           )}
           {!state && <LoadingWorkbench />}
-        </div>
+        </motion.div>
       </section>
 
       <CommandPalette

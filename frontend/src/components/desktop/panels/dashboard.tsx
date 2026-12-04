@@ -1,34 +1,32 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  ArrowRight,
   Brain,
   Briefcase,
   ChartBar,
   ChartLine,
-  EnvelopeSimple,
-  FlowArrow,
-  HardDrives,
+  CheckSquareOffset,
+  ClockCountdown,
+  CurrencyDollar,
   Key,
   MagnifyingGlass,
   ShieldCheck,
-  Sparkle,
+  TerminalWindow,
   UsersThree,
 } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { DesktopState } from '@/lib/desktop/runtime';
-import type { View } from '../shell-types';
-import { EmptyState, PanelTitle } from '../shared';
-import { markdownToPlainText } from '../markdown';
 import {
-  providerDisplay,
-  researchProviderDisplay,
-  reviewModeDisplay,
-  webSearchReady,
-  workspaceCompletion,
-} from '../utils';
-import { RunCard } from './history';
+  getOpsOverview,
+  type DesktopState,
+  type OpsOverview,
+} from '@/lib/desktop/runtime';
+import type { View } from '../shell-types';
+import { providerDisplay, workspaceCompletion } from '../utils';
+import { FunnelBar } from '../viz/funnel-bar';
+import { Sparkline } from '../viz/sparkline';
 
 export function DashboardPanel({
   state,
@@ -39,414 +37,324 @@ export function DashboardPanel({
   onNavigate: (view: View) => void;
   onSummonCopilot?: (seed?: { agentType?: string; prompt?: string }) => void;
 }) {
-  const workspaceScore = workspaceCompletion(state.workspace);
-  const hasWebSearch = webSearchReady(state);
-  const latestRun = state.workflowRuns[0];
-  const latestResearch = state.researchRuns[0];
-  const nextBestAction = !hasWebSearch
-    ? {
-        label: 'Connect web sources',
-        detail: 'Co-Op needs web sources for market, competitor, customer, legal, and risk work.',
-        view: 'settings' as const,
-        button: 'Set up web search',
-      }
-    : workspaceScore < 70
-      ? {
-          label: 'Finish the company profile',
-          detail: 'Co-Op gives better answers when it knows your customer, offer, and goals.',
-          view: 'workspace' as const,
-          button: 'Finish profile',
-        }
-      : state.documents.length === 0
-        ? {
-            label: 'Add your first company file',
-            detail:
-              'Upload notes, policies, decks, call notes, or research so answers use real context.',
-            view: 'rag' as const,
-            button: 'Add a file',
-          }
-        : state.workflowRuns.length === 0
-          ? {
-              label: 'Start a simple plan',
-              detail: 'Turn one messy decision into owners, risks, and next steps.',
-              view: 'history' as const,
-              button: 'Start a plan',
-            }
-          : {
-              label: 'Ask Co-Op what to do next',
-              detail: 'Use your saved company context to review priorities or draft the next move.',
-              view: 'chat' as const,
-              button: 'Ask now',
-            };
-  const metrics = [
-    {
-      label: 'Files',
-      value: state.documents.length,
-      icon: HardDrives,
-      tone: 'text-blue-600 dark:text-blue-300',
-      view: 'rag' as const,
-    },
-    {
-      label: 'Memory',
-      value: state.memories.length,
-      icon: Brain,
-      tone: 'text-cyan-600 dark:text-cyan-300',
-      view: 'memory' as const,
-    },
-    {
-      label: 'Customers',
-      value: state.leads.length,
-      icon: UsersThree,
-      tone: 'text-green-600 dark:text-green-300',
-      view: 'outreach' as const,
-    },
-    {
-      label: 'Outreach',
-      value: state.campaigns.length,
-      icon: EnvelopeSimple,
-      tone: 'text-purple-600 dark:text-purple-300',
-      view: 'outreach' as const,
-    },
-    {
-      label: 'Plans',
-      value: state.workflowRuns.length,
-      icon: FlowArrow,
-      tone: 'text-amber-600 dark:text-amber-300',
-      view: 'history' as const,
-    },
-  ];
+  const [ops, setOps] = useState<OpsOverview | null>(null);
+  const [quickPrompt, setQuickPrompt] = useState('');
+
+  useEffect(() => {
+    void getOpsOverview()
+      .then(setOps)
+      .catch(() => undefined);
+  }, []);
+
+  const completion = workspaceCompletion(state.workspace);
+  const pendingProposals = ops?.proposals.filter((p) => p.status === 'pending') ?? [];
+  const dlqJobs = ops?.scheduledJobs.filter((j) => j.lastStatus === 'dlq') ?? [];
+  const withEmailCount = state.leads.filter((l) => l.email.trim().length > 0).length;
+  const highFitCount = state.leads.filter((l) => l.leadScore >= 70).length;
+  const draftedCount = state.campaignEmails.length;
+  const sentCount = state.campaignEmails.filter((e) => e.status === 'sent').length;
 
   const advisors = [
     {
-      label: 'Operations',
       type: 'operations',
+      label: 'Operations',
       icon: Briefcase,
-      text: 'Priorities, hiring, follow-ups, and internal systems',
+      text: 'Priorities, bottlenecks, and weekly execution.',
+      prompt: 'Audit our highest-leverage operational bottleneck this week.',
     },
     {
-      label: 'Finance',
       type: 'finance',
-      icon: ChartLine,
-      text: 'Cash, pricing, runway, and funding decisions',
+      label: 'Finance',
+      icon: ChartBar,
+      text: 'Runway, pricing floor, and burn stress-tests.',
+      prompt: 'Stress-test our runway, burn rate, and pricing margin assumptions.',
     },
     {
-      label: 'Legal and risk',
-      type: 'legal',
-      icon: ShieldCheck,
-      text: 'Contracts, compliance, policies, and approvals',
-    },
-    {
-      label: 'Sales',
       type: 'sales',
-      icon: EnvelopeSimple,
-      text: 'Customers, outreach, pipeline, and replies',
+      label: 'Sales',
+      icon: UsersThree,
+      text: 'ICP positioning, outbound angles, and pipeline.',
+      prompt: 'Suggest 3 crisp outbound angles for our target customers.',
+    },
+    {
+      type: 'legal',
+      label: 'Legal & Risk',
+      icon: ShieldCheck,
+      text: 'Contract guardrails, compliance, and risk flags.',
+      prompt: 'Identify the top 3 legal or operational risks to watch right now.',
     },
   ];
-  const actionItems = [
-    {
-      label: 'Company profile',
-      detail: workspaceScore >= 70 ? 'Context ready' : 'Add market, customer, problem, and goals',
-      status: workspaceScore >= 70 ? 'ready' : 'attention',
-      view: 'workspace' as const,
-    },
-    {
-      label: 'Company files',
-      detail:
-        state.documents.length > 0
-          ? `${state.documents.length} files ready for answers`
-          : 'Add docs, notes, policies, or decks',
-      status: state.documents.length > 0 ? 'ready' : 'attention',
-      view: 'rag' as const,
-    },
-    {
-      label: 'Memory',
-      detail:
-        state.memories.length > 0
-          ? `${state.memories.length} saved decisions and notes`
-          : 'Save a decision, preference, risk, or customer note',
-      status: state.memories.length > 0 ? 'ready' : 'attention',
-      view: 'memory' as const,
-    },
-    {
-      label: 'Assistant setup',
-      detail:
-        state.modelSettings.provider === 'ollama'
-          ? 'Runs on this computer'
-          : 'Uses your private key',
-      status: 'ready',
-      view: 'settings' as const,
-    },
-    {
-      label: 'Web sources',
-      detail: hasWebSearch ? 'Ready for source-backed answers' : 'Add a web search key',
-      status: hasWebSearch ? 'ready' : 'attention',
-      view: 'settings' as const,
-    },
-    {
-      label: 'Customers',
-      detail:
-        state.leads.length > 0
-          ? `${state.leads.length} leads, ${state.campaigns.length} campaigns`
-          : 'No prospects saved yet',
-      status: state.leads.length > 0 ? 'ready' : 'attention',
-      view: 'outreach' as const,
-    },
-  ];
-  const hasSetupWork = workspaceScore < 100 || actionItems.some((item) => item.status !== 'ready');
+
+  function handleQuickAsk(event: React.FormEvent) {
+    event.preventDefault();
+    if (!quickPrompt.trim()) return;
+    if (onSummonCopilot) {
+      onSummonCopilot({ agentType: 'operations', prompt: quickPrompt.trim() });
+    } else {
+      onNavigate('chat');
+    }
+    setQuickPrompt('');
+  }
 
   return (
     <div className="space-y-5">
-      <section className={`grid gap-4 ${hasSetupWork ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
-        <section className="rounded-lg border border-border/50 bg-card p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={state.isUsable ? 'success' : 'warning'}>
-                  {state.isUsable ? 'Licensed' : 'Activation required'}
-                </Badge>
-                <Badge variant="outline">{providerDisplay(state.modelSettings.provider)}</Badge>
-                <Badge variant="secondary">
-                  {reviewModeDisplay(state.modelSettings.councilMode)}
-                </Badge>
-              </div>
-              <h2 className="mt-4 text-2xl font-semibold tracking-normal">
-                {state.workspace.companyName || 'Your business today'}
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                One private place for company context, plans, research, customer outreach, and
-                practical decisions.
+      {/* Row 1: Executive Command Header */}
+      <section className="coop-surface rounded-xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {providerDisplay(state.modelSettings)}
+              </span>
+              {completion < 100 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('workspace')}
+                  className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+                >
+                  Profile {completion}% · Complete setup →
+                </button>
+              )}
+            </div>
+            <h2 className="mt-2 truncate font-serif text-2xl font-semibold tracking-tight sm:text-3xl">
+              {state.workspace.companyName || 'Private Company Command Center'}
+            </h2>
+            {state.workspace.tagline && (
+              <p className="mt-1 truncate text-sm text-muted-foreground">
+                {state.workspace.tagline}
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-                <OperationalStatus label="Profile" value={`${workspaceScore}%`} />
-                <OperationalStatus
-                  label="Assistant"
-                  value={providerDisplay(state.modelSettings.provider)}
-                />
-                <OperationalStatus label="Files" value={String(state.documents.length)} />
-                <OperationalStatus label="Memory" value={String(state.memories.length)} />
-                <OperationalStatus label="Plans" value={String(state.workflowRuns.length)} />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => onNavigate('chat')}>
-                <Sparkle className="h-4 w-4" weight="fill" />
-                Ask
-              </Button>
-              <Button variant="outline" onClick={() => onNavigate('history')}>
-                <FlowArrow className="h-4 w-4" />
-                Start plan
-              </Button>
-            </div>
+            )}
           </div>
-        </section>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => onNavigate('ops')}>
+              <CheckSquareOffset className="mr-1.5 h-4 w-4" />
+              Approvals ({pendingProposals.length})
+            </Button>
+            <Button size="sm" onClick={() => onNavigate('history')}>
+              <ChartLine className="mr-1.5 h-4 w-4" />
+              New Plan
+            </Button>
+          </div>
+        </div>
 
-        {hasSetupWork && (
-          <section className="rounded-lg border border-border/50 bg-card p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <PanelTitle icon={ChartBar} title="Best next step" compact />
-              <Badge variant={workspaceScore >= 70 ? 'success' : 'warning'}>
-                {workspaceScore >= 70 ? 'Ready' : 'Needs setup'}
+        <form onSubmit={handleQuickAsk} className="mt-5 flex flex-wrap gap-2">
+          <div className="flex min-w-[240px] flex-1 items-center gap-2.5 rounded-lg border border-border/80 bg-background px-3.5 py-2.5 focus-within:border-foreground">
+            <TerminalWindow className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input
+              value={quickPrompt}
+              onChange={(e) => setQuickPrompt(e.target.value)}
+              placeholder="Ask Copilot, stage a lead, record a decision, or schedule a watchlist alert…"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+            <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+              ⌘J
+            </kbd>
+          </div>
+          <Button type="submit" disabled={!quickPrompt.trim()}>
+            Summon Copilot
+          </Button>
+        </form>
+      </section>
+
+      {/* Row 2: Live Operational Telemetry Bento */}
+      <section className="grid gap-4 lg:grid-cols-3">
+        {/* Approval Queue Triage */}
+        <article className="coop-surface coop-surface-interactive flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <CheckSquareOffset className="h-4 w-4" />
+                Approval Queue
+              </span>
+              <Badge variant={pendingProposals.length > 0 ? 'warning' : 'success'}>
+                {pendingProposals.length > 0 ? `${pendingProposals.length} pending` : 'Clear'}
               </Badge>
             </div>
-            <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-              <h3 className="font-medium">{nextBestAction.label}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {nextBestAction.detail}
-              </p>
-              <Button className="mt-4" size="sm" onClick={() => onNavigate(nextBestAction.view)}>
-                {nextBestAction.button}
-              </Button>
-            </div>
-            <div className="space-y-2">
-              {actionItems.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => onNavigate(item.view)}
-                  className="flex w-full items-center justify-between gap-3 rounded-md border border-border/50 bg-background px-3 py-2 text-left transition-colors hover:bg-muted/40"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">{item.label}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {item.detail}
-                    </span>
-                  </span>
-                  <Badge variant={item.status === 'ready' ? 'success' : 'warning'}>
-                    {item.status === 'ready' ? 'Ready' : 'To do'}
-                  </Badge>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {metrics.map((metric) => (
-          <button
-            key={metric.label}
-            type="button"
-            onClick={() => onNavigate(metric.view)}
-            className="rounded-lg border border-border/50 bg-card p-4 text-left transition-colors hover:border-border hover:bg-muted/30"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <metric.icon className={`h-5 w-5 ${metric.tone}`} />
-              <span className="text-2xl font-semibold">{metric.value}</span>
-            </div>
-            <p className="mt-3 text-xs uppercase tracking-wider text-muted-foreground">
-              {metric.label}
+            <p className="mt-3 font-mono text-3xl font-semibold tabular-nums">
+              {pendingProposals.length}
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {pendingProposals[0]
+                ? `Next: ${pendingProposals[0].title} (${pendingProposals[0].toolName})`
+                : 'All staged agent mutations reviewed. Receipts logged locally.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('ops')}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
+          >
+            Open triage queue <ArrowRight className="h-3.5 w-3.5" />
           </button>
-        ))}
+        </article>
+
+        {/* Cloud Spend & Budget Circuit-Breaker */}
+        <article className="coop-surface coop-surface-interactive flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <CurrencyDollar className="h-4 w-4" />
+                Monthly Spend Guard
+              </span>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                ${(ops?.budgetStatus.spentUsd ?? 0).toFixed(3)} / $
+                {(ops?.budgetStatus.monthlyCapUsd ?? 25).toFixed(0)}
+              </span>
+            </div>
+            <div className="mt-3">
+              <Sparkline
+                data={[...(ops?.recentUsage ?? [])]
+                  .reverse()
+                  .slice(-12)
+                  .map((u, idx) => ({
+                    label: `#${idx + 1} ${u.surface}`,
+                    value: u.totalTokens,
+                    detail: `$${u.estimatedCostUsd.toFixed(4)}`,
+                  }))}
+                formatValue={(v) => `${Math.round(v).toLocaleString()} tok`}
+                emptyText="No model spend logged yet (Ollama = $0)."
+                height={76}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('ops')}
+            className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
+          >
+            Configure budget caps <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </article>
+
+        {/* Company Brain & Scheduled Heartbeats */}
+        <article className="coop-surface coop-surface-interactive flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <Brain className="h-4 w-4" />
+                Company Brain
+              </span>
+              {dlqJobs.length > 0 ? (
+                <Badge variant="destructive">{dlqJobs.length} DLQ</Badge>
+              ) : (
+                <Badge variant="outline">
+                  <ClockCountdown className="mr-1 h-3 w-3" />
+                  {ops?.scheduledJobs.filter((j) => j.enabled).length ?? 0} active jobs
+                </Badge>
+              )}
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg border border-border/50 bg-background/70 p-2.5">
+                <p className="font-mono text-lg font-semibold tabular-nums">
+                  {state.documents.length}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Files</p>
+              </div>
+              <div className="rounded-lg border border-border/50 bg-background/70 p-2.5">
+                <p className="font-mono text-lg font-semibold tabular-nums">
+                  {ops?.decisionTraces.length ?? 0}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Decisions
+                </p>
+              </div>
+              <div className="rounded-lg border border-border/50 bg-background/70 p-2.5">
+                <p className="font-mono text-lg font-semibold tabular-nums">
+                  {state.memories.length}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Notes</p>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('rag')}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
+          >
+            Explore 2D Spatial Knowledge Graph <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </article>
       </section>
 
-      <section className="rounded-lg border border-border/50 bg-card p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <PanelTitle icon={Brain} title="Ask by business area" compact />
-          <Button variant="ghost" size="sm" onClick={() => onNavigate('chat')}>
-            Ask
+      {/* Row 3: Customer Pipeline Funnel */}
+      <section className="coop-surface rounded-xl p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <UsersThree className="h-4 w-4" />
+            Customer Pipeline Funnel
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => onNavigate('outreach')}>
+            Open Customers <ArrowRight className="ml-1 h-3.5 w-3.5" />
           </Button>
         </div>
-        <div className="grid gap-3 lg:grid-cols-4">
-          {advisors.map((advisor) => (
+        <FunnelBar
+          onSelectStage={() => onNavigate('outreach')}
+          stages={[
+            { id: 'all', label: 'Discovered', count: state.leads.length, accent: '#18181b' },
+            { id: 'email', label: 'Has Email', count: withEmailCount, accent: '#2563eb' },
+            { id: 'high_fit', label: 'High Fit ≥70%', count: highFitCount, accent: '#059669' },
+            { id: 'drafted', label: 'Drafted', count: draftedCount, accent: '#d97706' },
+            { id: 'sent', label: 'Sent', count: sentCount, accent: '#7c3aed' },
+          ]}
+        />
+      </section>
+
+      {/* Row 4: Specialist Agent Launchers */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {advisors.map((advisor) => {
+          const Icon = advisor.icon;
+          return (
             <button
               key={advisor.type}
               type="button"
               onClick={() =>
                 onSummonCopilot
-                  ? onSummonCopilot({ agentType: advisor.type })
+                  ? onSummonCopilot({ agentType: advisor.type, prompt: advisor.prompt })
                   : onNavigate('chat')
               }
-              className="rounded-md border border-border/50 bg-background p-4 text-left transition-colors hover:border-foreground/40 hover:bg-muted/40"
+              className="coop-surface coop-surface-interactive group rounded-xl p-4 text-left"
             >
-              <div className="flex items-center gap-3">
-                <advisor.icon className="h-5 w-5 text-muted-foreground" weight="light" />
-                <h3 className="font-medium">{advisor.label}</h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                  <h3 className="text-sm font-medium">{advisor.label}</h3>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
               </div>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">{advisor.text}</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">{advisor.text}</p>
             </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <DashboardActivityCard
-          icon={FlowArrow}
-          title="Latest plan"
-          action="All plans"
-          onAction={() => onNavigate('history')}
-        >
-          {latestRun ? (
-            <RunCard run={latestRun} compact />
-          ) : (
-            <EmptyState
-              icon={FlowArrow}
-              title="No plans yet"
-              text="Start with a decision, review, launch, or operating question."
-              action="Start plan"
-              onAction={() => onNavigate('history')}
-            />
-          )}
-        </DashboardActivityCard>
-
-        <DashboardActivityCard
-          icon={MagnifyingGlass}
-          title="Latest research"
-          action="Research"
-          onAction={() => onNavigate('research')}
-        >
-          {latestResearch ? (
-            <article>
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="min-w-0 truncate font-medium">{latestResearch.query}</h3>
-                <Badge variant="secondary">
-                  {researchProviderDisplay(latestResearch.provider)}
-                </Badge>
-              </div>
-              <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">
-                {markdownToPlainText(latestResearch.summary)}
-              </p>
-            </article>
-          ) : (
-            <EmptyState
-              icon={MagnifyingGlass}
-              title="No research yet"
-              text="Run market, competitor, or lead research from local settings."
-              action="Start research"
-              onAction={() => onNavigate('research')}
-            />
-          )}
-        </DashboardActivityCard>
+          );
+        })}
       </section>
     </div>
-  );
-}
-
-function OperationalStatus({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-md border border-border/50 bg-background px-3 py-2">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate text-sm font-medium">{value}</p>
-    </div>
-  );
-}
-
-function DashboardActivityCard({
-  icon: Icon,
-  title,
-  action,
-  onAction,
-  children,
-}: {
-  icon: typeof ShieldCheck;
-  title: string;
-  action: string;
-  onAction: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-lg border border-border/50 bg-card p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <PanelTitle icon={Icon} title={title} compact />
-        <Button variant="ghost" size="sm" onClick={onAction}>
-          {action}
-        </Button>
-      </div>
-      {children}
-    </section>
   );
 }
 
 export function LoadingWorkbench() {
   return (
-    <div className="space-y-4">
-      <div className="h-32 animate-pulse rounded-lg bg-muted/70" />
-      <div className="grid gap-4 md:grid-cols-4">
-        {[1, 2, 3, 4].map((item) => (
-          <div key={item} className="h-24 animate-pulse rounded-lg bg-muted/60" />
-        ))}
-      </div>
+    <div className="coop-surface flex min-h-[320px] flex-col items-center justify-center rounded-xl p-8 text-center">
+      <MagnifyingGlass className="h-6 w-6 animate-pulse text-muted-foreground" />
+      <p className="mt-3 font-serif text-lg font-medium">Loading local workspace…</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Hydrating encrypted credentials, SQLite ops ledger, and company context.
+      </p>
     </div>
   );
 }
 
 export function LockedPanel({ onActivate }: { onActivate: () => void }) {
   return (
-    <section className="mx-auto max-w-3xl rounded-lg border border-border bg-card p-6 text-center shadow-sm">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <ShieldCheck className="h-6 w-6" weight="fill" />
-      </div>
-      <h2 className="mt-5 font-serif text-2xl font-semibold tracking-normal">
-        Activation required
-      </h2>
-      <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-        Enter the license key from your Co-Op account center to unlock your private business
-        workspace on this machine.
+    <div className="coop-surface flex min-h-[360px] flex-col items-center justify-center rounded-xl p-8 text-center">
+      <Key className="h-7 w-7 text-muted-foreground" />
+      <h2 className="mt-4 font-serif text-2xl font-semibold">Activate Co-Op Desktop</h2>
+      <p className="mt-2 max-w-md text-sm text-muted-foreground">
+        Enter your license key to unlock local company files, Ops & Approvals, spatial knowledge
+        graph, and private AI routing.
       </p>
       <Button className="mt-6" onClick={onActivate}>
-        <Key className="h-4 w-4" weight="bold" />
-        Activate Co-Op Desktop
+        Enter license key
       </Button>
-    </section>
+    </div>
   );
 }

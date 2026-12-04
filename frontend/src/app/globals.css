@@ -96,6 +96,34 @@
     text-wrap: balance;
   }
 
+  .coop-surface {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.72);
+    box-shadow:
+      0 1px 0 0 hsl(var(--foreground) / 0.03) inset,
+      0 1px 2px 0 hsl(0 0% 0% / 0.04);
+  }
+
+  .dark .coop-surface {
+    background: linear-gradient(
+      180deg,
+      hsl(220 13% 11.5%) 0%,
+      hsl(220 13% 9.5%) 100%
+    );
+    border: 1px solid hsl(214 13% 20% / 0.85);
+    box-shadow:
+      0 1px 0 0 hsl(0 0% 100% / 0.05) inset,
+      0 6px 20px -12px hsl(0 0% 0% / 0.65);
+  }
+
+  .coop-surface-interactive {
+    transition: border-color 150ms ease, transform 150ms ease, background-color 150ms ease;
+  }
+
+  .coop-surface-interactive:hover {
+    border-color: hsl(var(--foreground) / 0.28);
+  }
+
   .glass {
     @apply border border-border/50 bg-background/85 backdrop-blur-xl;
   }

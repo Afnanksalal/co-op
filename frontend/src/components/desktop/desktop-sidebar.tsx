@@ -1,6 +1,7 @@
 'use client';
 
 import { CaretLeft, CaretRight, ShieldCheck, X } from '@phosphor-icons/react';
+import { motion } from 'framer-motion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DesktopState } from '@/lib/desktop/runtime';
@@ -145,14 +146,24 @@ function SidebarContent({
                       data-testid={`desktop-nav-${id}`}
                       onClick={() => onOpenView(id)}
                       title={collapsed ? label : undefined}
-                      className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-all ${
+                      className={`relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors ${
                         active
-                          ? 'bg-primary/10 text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                          ? 'font-medium text-foreground'
+                          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                       } ${collapsed ? 'justify-center px-0' : ''}`}
                     >
-                      <Icon className="h-5 w-5 shrink-0" weight={active ? 'fill' : 'regular'} />
-                      {!collapsed && <span className="truncate">{label}</span>}
+                      {active && (
+                        <motion.span
+                          layoutId="desktop-nav-active"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-lg border border-border/70 bg-muted/70"
+                        />
+                      )}
+                      <Icon
+                        className="relative z-10 h-4 w-4 shrink-0"
+                        weight={active ? 'fill' : 'regular'}
+                      />
+                      {!collapsed && <span className="relative z-10 truncate">{label}</span>}
                     </button>
                   );
                 })}
