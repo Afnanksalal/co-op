@@ -355,19 +355,45 @@ pub async fn run_agent_chat(
         "Combining company context, sources, and the selected advisor style.",
     );
     check_cancel(&app)?;
+    crate::ops_store::ledger::enforce_budget_circuit_breaker(&app, &settings.provider)?;
+    let decision_context = crate::ops_store::decisions::decision_traces_context(&app, 8);
+    let final_prompt = if decision_context.is_empty() {
+        prompt.clone()
+    } else {
+        format!(
+            "{}\n\nRecorded Company Decisions (the why & constraints):\n{}",
+            prompt, decision_context
+        )
+    };
     let cancel_flag = app.state::<ChatCancelFlag>();
     let session_id_for_stream = session_id.clone();
     let app_for_stream = app.clone();
     let mut answer = call_model_streaming(
         &settings,
         &system_prompt,
-        &prompt,
+        &final_prompt,
         Some(0.2),
         &cancel_flag.0,
         &mut |delta| emit_chat_token(&app_for_stream, &session_id_for_stream, delta),
     )
     .await?;
 
+    let active_model = if settings.provider == "ollama" {
+        settings.ollama_model.as_str()
+    } else {
+        settings.openai_model.as_str()
+    };
+    let _ = crate::ops_store::ledger::record_token_usage(
+        &app,
+        &session_id,
+        "chat",
+        &settings.provider,
+        active_model,
+        ((system_prompt.chars().count() + final_prompt.chars().count()) / 4).max(1) as u64,
+        (answer.chars().count() / 4).max(1) as u64,
+    );
+
+    let company_profile_brief = workspace_context(&state.workspace);
     if request.a2a_enabled && (question_type == QuestionType::Planning || question_type == QuestionType::Brainstorming) {
         check_cancel(&app)?;
         emit_chat_progress(
@@ -381,7 +407,7 @@ pub async fn run_agent_chat(
         let critique = call_model(
             &settings,
             "You are a second Co-Op advisor. Review the draft answer and return only material missing cross-functional concerns that are grounded in the company's actual profile, stage, and context. Do not mention teams (security team, compliance team, IT team, development team) unless the company profile indicates they exist. Do not add generic corporate recommendations. Do not restate or rewrite the draft. If there are no material additions, answer exactly: No material additions.",
-            &format!("Agent: {}\nDraft:\n{}", request.agent_type, answer),
+            &format!("Company Profile:\n{}\n\nAgent: {}\nDraft:\n{}", company_profile_brief, request.agent_type, answer),
             Some(0.7),
         )
         .await?;
@@ -404,7 +430,7 @@ pub async fn run_agent_chat(
         let review = call_model(
             &settings,
             "You are Co-Op's final reviewer. Return only decision risks, missing facts, or concrete next actions that are not already covered and are grounded in the company's actual profile and context. Do not mention teams, tools, services, or platforms that are not present in the company profile. Do not invent organizational structure. Do not restate the answer. If there are no material additions, answer exactly: No material additions.",
-            &format!("Agent: {}\nDraft:\n{}", request.agent_type, answer),
+            &format!("Company Profile:\n{}\n\nAgent: {}\nDraft:\n{}", company_profile_brief, request.agent_type, answer),
             Some(0.6),
         )
         .await?;

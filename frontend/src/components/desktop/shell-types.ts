@@ -6,6 +6,7 @@ export type View =
   | 'activation'
   | 'workspace'
   | 'chat'
+  | 'ops'
   | 'rag'
   | 'memory'
   | 'research'

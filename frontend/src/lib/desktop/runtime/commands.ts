@@ -1,5 +1,14 @@
 'use client';
 
+import type {
+  BudgetPolicy,
+  CreateDecisionTraceRequest,
+  DecisionTrace,
+  OpsOverview,
+  SaveBudgetPolicyRequest,
+  StageProposalRequest,
+  StagedProposal,
+} from './ops-types';
 import { previewState } from './preview-state';
 import type {
   ActivateLicenseRequest,
@@ -242,6 +251,103 @@ export async function saveIntegration(request: IntegrationRequest): Promise<Desk
 export async function acknowledgeLocalWarning(): Promise<DesktopState> {
   if (!isTauriRuntime()) return getActivationState();
   return invokeDesktop<DesktopState>('acknowledge_local_warning');
+}
+
+export async function updateLead(leadId: string, request: LeadRequest): Promise<DesktopState> {
+  if (!isTauriRuntime()) throwDesktopOnly('Prospect editing');
+  return invokeDesktop<DesktopState>('update_lead', { leadId, request });
+}
+
+export async function deleteLead(leadId: string): Promise<DesktopState> {
+  if (!isTauriRuntime()) throwDesktopOnly('Prospect deletion');
+  return invokeDesktop<DesktopState>('delete_lead', { leadId });
+}
+
+export async function deleteAlert(alertId: string): Promise<DesktopState> {
+  if (!isTauriRuntime()) throwDesktopOnly('Alert deletion');
+  return invokeDesktop<DesktopState>('delete_alert', { alertId });
+}
+
+export async function deleteCapTable(capTableId: string): Promise<DesktopState> {
+  if (!isTauriRuntime()) throwDesktopOnly('Cap table deletion');
+  return invokeDesktop<DesktopState>('delete_cap_table', { capTableId });
+}
+
+export async function deletePitchDeck(pitchDeckId: string): Promise<DesktopState> {
+  if (!isTauriRuntime()) throwDesktopOnly('Pitch review deletion');
+  return invokeDesktop<DesktopState>('delete_pitch_deck', { pitchDeckId });
+}
+
+export async function getOpsOverview(): Promise<OpsOverview> {
+  if (!isTauriRuntime()) {
+    return {
+      proposals: [],
+      receipts: [],
+      budgetStatus: {
+        monthKey: new Date().toISOString().slice(0, 7),
+        spentUsd: 0,
+        totalTokens: 0,
+        runCount: 0,
+        monthlyCapUsd: 25,
+        warnThresholdPct: 80,
+        hardStopEnabled: true,
+        utilizationPct: 0,
+        warningTriggered: false,
+        hardStopped: false,
+      },
+      recentUsage: [],
+      decisionTraces: [],
+      scheduledJobs: [],
+    };
+  }
+  return invokeDesktop<OpsOverview>('get_ops_overview');
+}
+
+export async function stageAgentProposal(request: StageProposalRequest): Promise<StagedProposal> {
+  if (!isTauriRuntime()) throwDesktopOnly('Staging proposals');
+  return invokeDesktop<StagedProposal>('stage_agent_proposal', { request });
+}
+
+export async function approveStagedProposal(proposalId: string): Promise<StagedProposal> {
+  if (!isTauriRuntime()) throwDesktopOnly('Proposal execution');
+  return invokeDesktop<StagedProposal>('approve_staged_proposal', { proposalId });
+}
+
+export async function rejectStagedProposal(proposalId: string): Promise<StagedProposal> {
+  if (!isTauriRuntime()) throwDesktopOnly('Proposal rejection');
+  return invokeDesktop<StagedProposal>('reject_staged_proposal', { proposalId });
+}
+
+export async function saveOpsBudgetPolicy(request: SaveBudgetPolicyRequest): Promise<BudgetPolicy> {
+  if (!isTauriRuntime()) throwDesktopOnly('Budget caps');
+  return invokeDesktop<BudgetPolicy>('save_ops_budget_policy', { request });
+}
+
+export async function saveDecisionTrace(
+  request: CreateDecisionTraceRequest
+): Promise<DecisionTrace> {
+  if (!isTauriRuntime()) throwDesktopOnly('Decision traces');
+  return invokeDesktop<DecisionTrace>('save_decision_trace', { request });
+}
+
+export async function removeDecisionTrace(id: string): Promise<OpsOverview> {
+  if (!isTauriRuntime()) throwDesktopOnly('Decision traces');
+  return invokeDesktop<OpsOverview>('remove_decision_trace', { id });
+}
+
+export async function retryScheduledJob(jobId: string): Promise<OpsOverview> {
+  if (!isTauriRuntime()) throwDesktopOnly('Scheduled jobs');
+  return invokeDesktop<OpsOverview>('retry_scheduled_job', { jobId });
+}
+
+export async function removeScheduledJob(jobId: string): Promise<OpsOverview> {
+  if (!isTauriRuntime()) throwDesktopOnly('Scheduled jobs');
+  return invokeDesktop<OpsOverview>('remove_scheduled_job', { jobId });
+}
+
+export async function triggerSchedulerTick(): Promise<number> {
+  if (!isTauriRuntime()) throwDesktopOnly('Heartbeat scheduler');
+  return invokeDesktop<number>('trigger_scheduler_tick');
 }
 
 function throwDesktopOnly(feature: string): never {

@@ -208,6 +208,7 @@ export function titleForView(view: View): string {
   if (view === 'activation') return 'License';
   if (['workspace', 'rag', 'memory', 'research'].includes(view)) return 'Company';
   if (view === 'chat') return 'Ask';
+  if (view === 'ops') return 'Ops & Approvals';
   if (view === 'outreach') return 'Customers';
   if (view === 'tools') return 'Money';
   if (view === 'settings') return 'Settings';
@@ -224,6 +225,7 @@ export function subtitleForView(view: View, state: DesktopState | null): string 
   }
   if (view === 'history') return 'Plans, decisions, risks, and next steps';
   if (view === 'chat') return 'Ask questions using your private business context';
+  if (view === 'ops') return 'Approval queue, spend caps, decision traces, and scheduled heartbeats';
   if (view === 'outreach') return 'Prospects, outreach plans, and email drafts';
   if (view === 'tools') return 'Runway, pitch reviews, ownership, and investors';
   if (state.workspace.companyName.trim()) return state.workspace.companyName;

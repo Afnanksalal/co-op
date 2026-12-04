@@ -63,11 +63,11 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create(AppModule, {
     logger: getLogLevels(process.env.NODE_ENV ?? 'development'),
-    // In production, use JSON format for structured logging
-    ...(isProduction && {
-      bufferLogs: true,
-    }),
   });
+
+  // Trust first reverse-proxy hop (Render / load balancer) so ThrottlerGuard uses real client IPs
+  const httpInstance = app.getHttpAdapter().getInstance() as { set?: (key: string, val: unknown) => void };
+  httpInstance.set?.('trust proxy', 1);
 
   const configService = app.get(ConfigService);
   const port = configService.get<number>('PORT', 3000);
@@ -83,7 +83,7 @@ async function bootstrap(): Promise<void> {
   // CORS configuration
   app.enableCors({
     origin: corsOrigins === '*' ? '*' : corsOrigins.split(',').map(o => o.trim()),
-    credentials: true,
+    credentials: corsOrigins !== '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-CoOp-Install-Id'],
     exposedHeaders: ['X-Request-Id', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'],

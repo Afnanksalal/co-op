@@ -110,9 +110,9 @@ pub async fn run_business_workflow(
         business_system_prompt(&run.workflow_type, &model_settings.council_mode, question_type),
         guardrail_policy_prompt(&run.workflow_type, true, true)
     );
-    let initial_budget = crate::context_manager::calculate_char_budget(
+    let initial_budget = crate::context_manager::calculate_input_context_budget(
         model_settings.max_run_tokens,
-        conservative_system_prompt.chars().count() + run.objective.chars().count() + 100
+        conservative_system_prompt.chars().count() + run.objective.chars().count() + 100,
     );
 
     let max_web_chars = (initial_budget as f64 * 0.60) as usize;
@@ -120,7 +120,15 @@ pub async fn run_business_workflow(
     
     let workspace_text = workspace_context(&state.workspace);
     let graph_text = graph_context(&state);
-    let prompt_prefix = format!("Startup workspace:\n{}\n{}", workspace_text, graph_text);
+    let decisions_text = crate::ops_store::decisions::decision_traces_context(&app, 8);
+    let prompt_prefix = if decisions_text.is_empty() {
+        format!("Startup workspace:\n{}\n{}", workspace_text, graph_text)
+    } else {
+        format!(
+            "Startup workspace:\n{}\n{}\n\nRecorded Company Decisions (the why & constraints):\n{}",
+            workspace_text, graph_text, decisions_text
+        )
+    };
 
     let mut local_context = String::new();
     let rag = document_context_for_app(&app, &model_settings, &run.objective).await?;
@@ -237,7 +245,31 @@ pub async fn run_business_workflow(
         "completed",
         "The request was prepared with company profile, memory, files, and objective.",
     );
-    let mut output = call_model(&model_settings, &system_prompt, &prompt, Some(0.2)).await;
+    crate::ops_store::ledger::enforce_budget_circuit_breaker(&app, &model_settings.provider)?;
+    let primary_call = crate::providers::call_model_with_usage(
+        &model_settings,
+        &system_prompt,
+        &prompt,
+        Some(0.2),
+    )
+    .await;
+    let active_model = if model_settings.provider == "ollama" {
+        model_settings.ollama_model.as_str()
+    } else {
+        model_settings.openai_model.as_str()
+    };
+    let mut output = primary_call.map(|res| {
+        let _ = crate::ops_store::ledger::record_token_usage(
+            &app,
+            &run.id,
+            "workflow",
+            &model_settings.provider,
+            active_model,
+            res.prompt_tokens,
+            res.completion_tokens,
+        );
+        res.content
+    });
 
     if let Ok(primary_output) = &output {
         push_trace(
@@ -266,9 +298,9 @@ pub async fn run_business_workflow(
         }
 
         let review_prompt = format!(
-      "Review this business workflow result for risk, missing assumptions, factual gaps, and next actions. Keep it concise.\n\n{}",
-      primary_output
-    );
+            "Company Profile:\n{}\n\nReview this business workflow result for risk, missing assumptions, factual gaps, and next actions. Keep it concise.\n\n{}",
+            workspace_text, primary_output
+        );
         push_trace(
             &mut run,
             "guardrail",
@@ -365,6 +397,7 @@ fn finalize_workflow(
 #[tauri::command]
 pub async fn approve_workflow_run(app: AppHandle, run_id: String) -> Result<crate::types::DesktopStateResponse, String> {
     let mut state = load_or_create_state(&app)?;
+    require_usable_activation(&state)?;
     {
         let run = state
             .workflow_runs
@@ -385,6 +418,15 @@ pub async fn approve_workflow_run(app: AppHandle, run_id: String) -> Result<crat
                 0.84,
             );
         }
+        let _ = crate::ops_store::proposals::record_receipt(
+            &app,
+            None,
+            "approve_workflow_run",
+            "owner",
+            &run.objective,
+            "Approved plan and committed to local business memory",
+            "executed",
+        );
     }
     save_state(&app, &state)?;
     Ok(to_response(state))
@@ -393,12 +435,25 @@ pub async fn approve_workflow_run(app: AppHandle, run_id: String) -> Result<crat
 #[tauri::command]
 pub async fn reject_workflow_run(app: AppHandle, run_id: String) -> Result<crate::types::DesktopStateResponse, String> {
     let mut state = load_or_create_state(&app)?;
-    let run = state
-        .workflow_runs
-        .iter_mut()
-        .find(|r| r.id == run_id)
-        .ok_or_else(|| "Workflow run not found".to_string())?;
-    apply_workflow_decision(run, false)?;
+    require_usable_activation(&state)?;
+    let objective = {
+        let run = state
+            .workflow_runs
+            .iter_mut()
+            .find(|r| r.id == run_id)
+            .ok_or_else(|| "Workflow run not found".to_string())?;
+        apply_workflow_decision(run, false)?;
+        run.objective.clone()
+    };
+    let _ = crate::ops_store::proposals::record_receipt(
+        &app,
+        None,
+        "reject_workflow_run",
+        "owner",
+        &objective,
+        "Rejected plan",
+        "rejected",
+    );
     save_state(&app, &state)?;
     Ok(to_response(state))
 }

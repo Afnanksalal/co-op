@@ -36,19 +36,66 @@ pub fn save_alert(app: AppHandle, request: AlertRequest) -> Result<DesktopStateR
     }
     let mut state = load_or_create_state(&app)?;
     require_usable_activation(&state)?;
+    let alert_id = Uuid::new_v4().to_string();
+    let alert_name = request.name.trim().to_string();
+    let cadence = request.cadence.clone();
+    let enabled = request.enabled;
     state.alerts.insert(
         0,
         Alert {
-            id: Uuid::new_v4().to_string(),
-            name: request.name.trim().to_string(),
+            id: alert_id.clone(),
+            name: alert_name.clone(),
             query: request.query.trim().to_string(),
-            cadence: request.cadence,
-            enabled: request.enabled,
+            cadence: cadence.clone(),
+            enabled,
             last_result: None,
             created_at: Utc::now().to_rfc3339(),
         },
     );
     state.alerts.truncate(MAX_ALERTS);
+    save_state(&app, &state)?;
+    let _ = crate::ops_store::schedules::upsert_scheduled_job(
+        &app,
+        Some(&alert_id),
+        &alert_name,
+        "watchlist_alert",
+        &cadence,
+        &serde_json::json!({ "alertId": alert_id }).to_string(),
+        enabled,
+    );
+    Ok(to_response(state))
+}
+
+#[tauri::command]
+pub fn delete_alert(app: AppHandle, alert_id: String) -> Result<DesktopStateResponse, String> {
+    let mut state = load_or_create_state(&app)?;
+    require_usable_activation(&state)?;
+    state.alerts.retain(|alert| alert.id != alert_id);
+    save_state(&app, &state)?;
+    let _ = crate::ops_store::schedules::delete_scheduled_job(&app, &alert_id);
+    Ok(to_response(state))
+}
+
+#[tauri::command]
+pub fn delete_cap_table(
+    app: AppHandle,
+    cap_table_id: String,
+) -> Result<DesktopStateResponse, String> {
+    let mut state = load_or_create_state(&app)?;
+    require_usable_activation(&state)?;
+    state.cap_tables.retain(|item| item.id != cap_table_id);
+    save_state(&app, &state)?;
+    Ok(to_response(state))
+}
+
+#[tauri::command]
+pub fn delete_pitch_deck(
+    app: AppHandle,
+    pitch_deck_id: String,
+) -> Result<DesktopStateResponse, String> {
+    let mut state = load_or_create_state(&app)?;
+    require_usable_activation(&state)?;
+    state.pitch_decks.retain(|item| item.id != pitch_deck_id);
     save_state(&app, &state)?;
     Ok(to_response(state))
 }

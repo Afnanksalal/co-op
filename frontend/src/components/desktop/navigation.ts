@@ -2,6 +2,7 @@ import {
   Briefcase,
   Calculator,
   ChatsCircle,
+  CheckSquareOffset,
   House,
   Plugs,
   ShieldCheck,
@@ -19,6 +20,7 @@ export const primaryNavGroups: NavGroup[] = [
     label: 'Work',
     items: [
       { id: 'dashboard', label: 'Today', icon: House },
+      { id: 'ops', label: 'Ops & Approvals', icon: CheckSquareOffset },
       { id: 'chat', label: 'Ask', icon: ChatsCircle },
     ],
   },

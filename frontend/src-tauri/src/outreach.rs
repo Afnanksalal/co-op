@@ -38,6 +38,45 @@ pub fn create_lead(app: AppHandle, request: LeadRequest) -> Result<DesktopStateR
 }
 
 #[tauri::command]
+pub fn update_lead(
+    app: AppHandle,
+    lead_id: String,
+    request: LeadRequest,
+) -> Result<DesktopStateResponse, String> {
+    validate_lead_request(&request)?;
+    let mut state = load_or_create_state(&app)?;
+    require_usable_activation(&state)?;
+    let lead = state
+        .leads
+        .iter_mut()
+        .find(|item| item.id == lead_id)
+        .ok_or_else(|| "Prospect not found".to_string())?;
+    lead.lead_type = request.lead_type;
+    lead.name = request.name.trim().to_string();
+    lead.company_name = request.company_name.trim().to_string();
+    lead.email = request.email.trim().to_string();
+    lead.website = request.website.trim().to_string();
+    lead.profile_url = request.profile_url.trim().to_string();
+    lead.platform = request.platform.trim().to_string();
+    lead.niche = request.niche.trim().to_string();
+    lead.location = request.location.trim().to_string();
+    lead.description = request.description.trim().to_string();
+    lead.lead_score = request.lead_score.min(100);
+    lead.status = request.status.trim().to_string();
+    save_state(&app, &state)?;
+    Ok(to_response(state))
+}
+
+#[tauri::command]
+pub fn delete_lead(app: AppHandle, lead_id: String) -> Result<DesktopStateResponse, String> {
+    let mut state = load_or_create_state(&app)?;
+    require_usable_activation(&state)?;
+    state.leads.retain(|item| item.id != lead_id);
+    save_state(&app, &state)?;
+    Ok(to_response(state))
+}
+
+#[tauri::command]
 pub async fn discover_leads(
     app: AppHandle,
     request: DiscoverLeadsRequest,
@@ -424,7 +463,7 @@ pub fn update_campaign_email(
     let email = state
         .campaign_emails
         .iter_mut()
-        .find(|e| e.id == email_id && e.status == "generated")
+        .find(|e| e.id == email_id && e.status != "sent")
         .ok_or_else(|| "Email draft not found or already sent".to_string())?;
     email.subject = subject.trim().to_string();
     email.body = body.trim().to_string();

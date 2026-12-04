@@ -1,6 +1,7 @@
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::OnceLock;
 use std::time::Duration as StdDuration;
 
 use crate::constants::REQUEST_TIMEOUT_SECS;
@@ -9,6 +10,25 @@ use crate::validation::sanitize_http_base_url;
 
 pub use crate::providers_email::send_email;
 pub use crate::providers_stream::call_model_streaming;
+
+static SHARED_HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+#[derive(Debug, Clone)]
+pub struct ModelCallResult {
+    pub content: String,
+    pub prompt_tokens: u64,
+    pub completion_tokens: u64,
+}
+
+fn is_retryable_status(status: StatusCode) -> bool {
+    status == StatusCode::REQUEST_TIMEOUT
+        || status == StatusCode::TOO_MANY_REQUESTS
+        || status.is_server_error()
+}
+
+fn estimate_tokens(text: &str) -> u64 {
+    ((text.chars().count() / 4).max(1)) as u64
+}
 
 #[derive(Debug, Clone, Serialize)]
 struct ChatMessage<'a> {
@@ -35,6 +55,10 @@ struct OllamaOptions {
 #[derive(Debug, Clone, Deserialize)]
 struct OllamaChatResponse {
     message: OllamaMessage,
+    #[serde(default)]
+    prompt_eval_count: Option<u64>,
+    #[serde(default)]
+    eval_count: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -51,8 +75,18 @@ struct OpenAiChatRequest<'a> {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+struct OpenAiUsage {
+    #[serde(default)]
+    prompt_tokens: u64,
+    #[serde(default)]
+    completion_tokens: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 struct OpenAiChatResponse {
     choices: Vec<OpenAiChoice>,
+    #[serde(default)]
+    usage: Option<OpenAiUsage>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -67,10 +101,15 @@ struct OpenAiMessage {
 
 
 pub fn http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
+    if let Some(client) = SHARED_HTTP_CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client = reqwest::Client::builder()
         .timeout(StdDuration::from_secs(REQUEST_TIMEOUT_SECS))
         .build()
-        .map_err(|error| format!("Failed to create HTTP client: {error}"))
+        .map_err(|error| format!("Failed to create HTTP client: {error}"))?;
+    let _ = SHARED_HTTP_CLIENT.set(client.clone());
+    Ok(client)
 }
 
 pub async fn call_model(
@@ -79,19 +118,33 @@ pub async fn call_model(
     user_prompt: &str,
     temperature: Option<f32>,
 ) -> Result<String, String> {
-    match settings.provider.as_str() {
-        "ollama" => call_ollama(settings, system_prompt, user_prompt, temperature).await,
-        "openai_compatible" => call_openai_compatible(settings, system_prompt, user_prompt, temperature).await,
-        provider => Err(format!("Unsupported provider: {provider}")),
-    }
+    call_model_with_usage(settings, system_prompt, user_prompt, temperature)
+        .await
+        .map(|result| result.content)
 }
 
-pub async fn call_ollama(
+pub async fn call_model_with_usage(
     settings: &ModelSettings,
     system_prompt: &str,
     user_prompt: &str,
     temperature: Option<f32>,
-) -> Result<String, String> {
+) -> Result<ModelCallResult, String> {
+    match settings.provider.as_str() {
+        "ollama" => call_ollama_with_usage(settings, system_prompt, user_prompt, temperature).await,
+        "openai_compatible" => {
+            call_openai_compatible_with_usage(settings, system_prompt, user_prompt, temperature)
+                .await
+        }
+        provider => Err(format!("Unsupported provider: {provider}")),
+    }
+}
+
+pub async fn call_ollama_with_usage(
+    settings: &ModelSettings,
+    system_prompt: &str,
+    user_prompt: &str,
+    temperature: Option<f32>,
+) -> Result<ModelCallResult, String> {
     let request = OllamaChatRequest {
         model: &settings.ollama_model,
         stream: false,
@@ -113,13 +166,13 @@ pub async fn call_ollama(
 
     let ollama_base_url =
         sanitize_http_base_url(&settings.ollama_base_url, true, false, "Ollama URL")?;
-        
+
     let mut attempt = 0;
     const MAX_ATTEMPTS: u8 = 3;
 
     loop {
         attempt += 1;
-        
+
         let result = http_client()?
             .post(format!("{}/api/chat", ollama_base_url))
             .json(&request)
@@ -128,16 +181,28 @@ pub async fn call_ollama(
 
         match result {
             Ok(response) => {
+                let status = response.status();
                 match ensure_success(response, "Ollama").await {
                     Ok(success_res) => {
                         let body = success_res
                             .json::<OllamaChatResponse>()
                             .await
                             .map_err(|error| format!("Ollama response was not valid JSON: {error}"))?;
-                        return Ok(body.message.content);
+                        let content = body.message.content;
+                        let prompt_tokens = body
+                            .prompt_eval_count
+                            .unwrap_or_else(|| estimate_tokens(system_prompt) + estimate_tokens(user_prompt));
+                        let completion_tokens = body
+                            .eval_count
+                            .unwrap_or_else(|| estimate_tokens(&content));
+                        return Ok(ModelCallResult {
+                            content,
+                            prompt_tokens,
+                            completion_tokens,
+                        });
                     }
                     Err(e) => {
-                        if attempt >= MAX_ATTEMPTS {
+                        if !is_retryable_status(status) || attempt >= MAX_ATTEMPTS {
                             return Err(e);
                         }
                     }
@@ -149,31 +214,27 @@ pub async fn call_ollama(
                 }
             }
         }
-        
+
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
 }
 
-pub async fn call_openai_compatible(
+pub async fn call_openai_compatible_with_usage(
     settings: &ModelSettings,
     system_prompt: &str,
     user_prompt: &str,
     temperature: Option<f32>,
-) -> Result<String, String> {
+) -> Result<ModelCallResult, String> {
     let api_key = settings
         .openai_api_key
         .as_deref()
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| "OpenAI-compatible provider selected but no API key is saved".to_string())?;
 
-    // Estimate input tokens (conservative: ~3 chars per token) and cap max_tokens
-    // so that input + output stays within the configured max_run_tokens budget.
-    // This prevents 429 rate-limit errors on providers with low TPM limits (e.g. Groq free tier).
-    let input_chars = system_prompt.len() + user_prompt.len();
+    let input_chars = system_prompt.chars().count() + user_prompt.chars().count();
     let estimated_input_tokens = (input_chars / 3) as u32;
     let configured_max = settings.normalized_max_tokens();
     let effective_max_tokens = if estimated_input_tokens >= configured_max {
-        // Input already exceeds budget — request minimal output
         256
     } else {
         configured_max.saturating_sub(estimated_input_tokens).max(256)
@@ -217,22 +278,47 @@ pub async fn call_openai_compatible(
 
         match result {
             Ok(response) => {
+                let status = response.status();
                 match ensure_success(response, "OpenAI-compatible provider").await {
                     Ok(success_res) => {
                         let body = success_res
                             .json::<OpenAiChatResponse>()
                             .await
-                            .map_err(|error| format!("OpenAI-compatible response was not valid JSON: {error}"))?;
+                            .map_err(|error| {
+                                format!("OpenAI-compatible response was not valid JSON: {error}")
+                            })?;
 
-                        return body
+                        let content = body
                             .choices
                             .first()
                             .map(|choice| choice.message.content.clone())
                             .filter(|content| !content.trim().is_empty())
-                            .ok_or_else(|| "OpenAI-compatible provider returned no content".to_string());
+                            .ok_or_else(|| {
+                                "OpenAI-compatible provider returned no content".to_string()
+                            })?;
+                        let prompt_tokens = body
+                            .usage
+                            .as_ref()
+                            .map(|u| u.prompt_tokens)
+                            .filter(|&v| v > 0)
+                            .unwrap_or_else(|| {
+                                estimate_tokens(system_prompt) + estimate_tokens(user_prompt)
+                            });
+                        let completion_tokens = body
+                            .usage
+                            .as_ref()
+                            .map(|u| u.completion_tokens)
+                            .filter(|&v| v > 0)
+                            .unwrap_or_else(|| estimate_tokens(&content));
+
+                        return Ok(ModelCallResult {
+                            content,
+                            prompt_tokens,
+                            completion_tokens,
+                        });
                     }
                     Err(e) => {
-                        if attempt >= MAX_ATTEMPTS {
+                        if !is_retryable_status(status) || attempt >= MAX_ATTEMPTS {
                             return Err(e);
                         }
                     }

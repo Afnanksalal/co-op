@@ -12,7 +12,7 @@ export function InvestorsSurface({
   onInvestorQueryChange,
 }: InvestorsSurfaceProps) {
   const investors = state.investors.filter((investor) =>
-    `${investor.name} ${investor.firm} ${investor.stage} ${investor.sectors.join(' ')}`
+    `${investor.name} ${investor.firm} ${investor.stage} ${investor.geography} ${investor.sectors.join(' ')}`
       .toLowerCase()
       .includes(investorQuery.toLowerCase())
   );
@@ -26,7 +26,7 @@ export function InvestorsSurface({
         placeholder="Search investors by firm, stage, sector, geography"
       />
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        {investors.slice(0, 16).map((investor) => (
+        {investors.map((investor) => (
           <article
             key={investor.id}
             className="rounded-lg border border-border/50 bg-background p-4"

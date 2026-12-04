@@ -135,15 +135,15 @@ async fn consume_line_stream(
     parse_line: fn(&str) -> Option<StreamDelta>,
 ) -> Result<String, String> {
     let mut stream = response.bytes_stream();
-    let mut buffer = String::new();
+    let mut byte_buffer: Vec<u8> = Vec::new();
     let mut full = String::new();
     while let Some(chunk) = stream.next().await {
         cancelled(cancel)?;
         let chunk = chunk.map_err(|error| format!("Stream read failed: {error}"))?;
-        buffer.push_str(&String::from_utf8_lossy(&chunk));
-        while let Some(index) = buffer.find('\n') {
-            let line = buffer[..index].to_string();
-            buffer.replace_range(..=index, "");
+        byte_buffer.extend_from_slice(&chunk);
+        while let Some(pos) = byte_buffer.iter().position(|&b| b == b'\n') {
+            let line_bytes: Vec<u8> = byte_buffer.drain(..=pos).collect();
+            let line = String::from_utf8_lossy(&line_bytes);
             match parse_line(&line) {
                 Some(StreamDelta::Text(text)) => {
                     on_token(&text);
@@ -154,10 +154,13 @@ async fn consume_line_stream(
             }
         }
     }
-    if !buffer.trim().is_empty() {
-        if let Some(StreamDelta::Text(text)) = parse_line(&buffer) {
-            on_token(&text);
-            full.push_str(&text);
+    if !byte_buffer.is_empty() {
+        let trailing = String::from_utf8_lossy(&byte_buffer);
+        if !trailing.trim().is_empty() {
+            if let Some(StreamDelta::Text(text)) = parse_line(&trailing) {
+                on_token(&text);
+                full.push_str(&text);
+            }
         }
     }
     if full.trim().is_empty() {

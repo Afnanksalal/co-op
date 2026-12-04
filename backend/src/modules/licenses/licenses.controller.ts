@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { AdminGuard } from '@/common/guards/admin.guard';
 import { AuthGuard, type AuthenticatedRequest } from '@/common/guards/auth.guard';
 import { ApiResponseDto } from '@/common/dto/api-response.dto';
@@ -51,11 +51,11 @@ export class LicensesController {
   @Delete('mine/:licenseId')
   @UseGuards(AuthGuard)
   async deleteMyLicense(
-    @Param('licenseId') licenseId: string,
+    @Param('licenseId', ParseUUIDPipe) licenseId: string,
     @Req() request: AuthenticatedRequest,
   ): Promise<ApiResponseDto<null>> {
     await this.licensesService.deleteLicenseForCustomer(request.user!.email, licenseId);
-    return ApiResponseDto.message('Activation key deleted');
+    return ApiResponseDto.message('Activation key revoked');
   }
 
   @Post()
@@ -63,5 +63,14 @@ export class LicensesController {
   async createLicense(@Body() dto: CreateLicenseDto): Promise<ApiResponseDto<CreatedLicenseDto>> {
     const result = await this.licensesService.createLicense(dto);
     return ApiResponseDto.success(result, 'License generated');
+  }
+
+  @Post(':licenseId/revoke')
+  @UseGuards(AdminGuard)
+  async revokeLicense(
+    @Param('licenseId', ParseUUIDPipe) licenseId: string,
+  ): Promise<ApiResponseDto<null>> {
+    await this.licensesService.revokeLicense(licenseId);
+    return ApiResponseDto.message('License revoked');
   }
 }

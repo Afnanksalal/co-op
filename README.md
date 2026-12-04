@@ -14,7 +14,7 @@ flowchart LR
   Desktop["Installed desktop app<br/>company work, files, plans, research"]
   Local["Local data<br/>state, files, memory, secrets"]
   Provider["Customer-selected AI<br/>Ollama or BYOK endpoint"]
-  Optional["Customer-selected services<br/>web research, email, integrations"]
+  Optional["Customer-selected services<br/>web research, email"]
 
   Owner --> Web
   Web --> Cloud
@@ -30,12 +30,12 @@ Cloud services are intentionally narrow. Customer prompts, outputs, company file
 ## What Is Included
 
 - Public web site, login, account center, download page, legal pages, and admin license console.
-- NestJS license backend for license generation, customer key deletion, activation, heartbeat, deactivation, health checks, and existing-user backfill.
-- Tauri desktop app for onboarding, Today, Ask, a unified Company workspace, Customers, Money, account settings, license status, private files, local search, business memory, work plans, research, outreach, pitch review, calculators, and ownership tools.
-- Simplified desktop navigation built around owner jobs: Today, Ask, Company, Customers, and Money. Profile, files, memory, and research live together under Company; Settings and License live in the account menu.
+- NestJS license backend for license generation, soft revocation (customer & admin), activation, heartbeat, deactivation, health checks, and existing-user backfill.
+- Tauri desktop app for onboarding, Today, **Ops & Approvals** (staged Morning Approval Queue, immutable execution receipts, monthly cloud spend caps & token ledger, Company Brain decision traces, and scheduled background heartbeats with DLQ), Ask, a unified Company workspace, Customers, Money, account settings, license status, private files, local search, business memory, work plans, research, outreach, pitch review, calculators, and ownership tools.
+- Simplified desktop navigation built around owner jobs: Today, Ops & Approvals, Ask, Company, Customers, and Money. Profile, files, memory, and research live together under Company; Settings and License live in the account menu.
 - Advisor chat with live, owner-facing progress feedback for context loading, file checks, memory lookup, source search, review, and local save steps. The UI shows workflow state, not hidden chain-of-thought.
-- Local-first model routing through Ollama or an OpenAI-compatible bring-your-own-key endpoint.
-- Required local Firecrawl configuration for source-backed market, competitor, legal, customer, pricing, investor, and risk research, plus optional Resend or SendGrid email sending.
+- Local-first model routing through Ollama or an OpenAI-compatible bring-your-own-key endpoint, protected by a configurable monthly cloud spend circuit-breaker (warning threshold + 100% hard stop; local Ollama always runs at $0).
+- Optional local Firecrawl configuration for source-backed market, competitor, legal, customer, pricing, investor, and risk research (core chat, plans, files, and ops work without Firecrawl), plus optional Resend or SendGrid email sending.
 - Multi-query competitor research that uses company, offering, buyer, and region context before summarizing source-backed direct competitors, indirect alternatives, and non-competitors.
 - Runtime guardrails for business-topic scope, source-backed outside facts, prompt-injection resistance, secret protection, no code execution, and output checks.
 - Documentation for architecture, licensing, orchestration, operations, data boundaries, positioning, audits, and contribution rules.

@@ -59,7 +59,12 @@ export function SettingsPanel({
     settings.emailProvider === 'none' ||
     ((settings.emailApiKeySaved || emailApiKey.trim().length > 0) &&
       looksLikeEmail(settings.emailFrom));
-  const settingsReady = modelReady && emailReady;
+  const settingsReady =
+    settingsTab === 'email'
+      ? emailReady
+      : settingsTab === 'model'
+        ? modelReady
+        : true;
 
   async function saveSettings() {
     const saved = await runWithState(

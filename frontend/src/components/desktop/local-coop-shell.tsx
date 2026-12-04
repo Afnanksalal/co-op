@@ -20,6 +20,7 @@ import { CompanyPanel } from './panels/company';
 import { DashboardPanel, LoadingWorkbench, LockedPanel } from './panels/dashboard';
 import { HistoryPanel } from './panels/history';
 import { OnboardingPanel } from './panels/onboarding';
+import { OperationsPanel } from './panels/operations';
 import { OutreachPanel } from './panels/customers';
 import { SettingsPanel } from './panels/settings';
 import { ToolsPanel } from './panels/tools';
@@ -28,6 +29,7 @@ import { errorMessage, nextViewForState, onboardingRequired, successToastText } 
 const COMPANY_VIEWS: View[] = ['workspace', 'rag', 'memory', 'research'];
 const FIXED_WORKBENCH_VIEWS: View[] = [
   'chat',
+  'ops',
   'history',
   'workspace',
   'rag',
@@ -265,6 +267,13 @@ export function LocalCoOpShell() {
           )}
           {!lockedView && view === 'chat' && state && (
             <ChatPanel state={state} busyAction={busyAction} runWithState={runWithState} />
+          )}
+          {!lockedView && view === 'ops' && state && (
+            <OperationsPanel
+              refreshWorkspace={refresh}
+              setError={setError}
+              setMessage={setMessage}
+            />
           )}
           {!lockedView && view === 'outreach' && state && (
             <OutreachPanel state={state} busyAction={busyAction} runWithState={runWithState} />

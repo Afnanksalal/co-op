@@ -7,6 +7,7 @@ const CHARS_PER_TOKEN: usize = 3;
 pub const DEFAULT_CONTEXT_WINDOW_TOKENS: u32 = 16_384;
 
 /// Calculates the total character budget available.
+#[cfg(test)]
 pub fn calculate_char_budget(max_tokens: u32, reserved_chars: usize) -> usize {
     let total_budget = (max_tokens as usize).saturating_mul(CHARS_PER_TOKEN);
     total_budget.saturating_sub(reserved_chars)

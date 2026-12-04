@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DATABASE_CONNECTION } from '@/database/database.module';
 import * as schema from '@/database/schema';
@@ -166,43 +166,95 @@ export class LicensesService {
         throw new NotFoundException('License not found for this account');
       }
 
-      const activationRows = await tx
-        .select({ id: schema.licenseActivations.id })
-        .from(schema.licenseActivations)
-        .where(eq(schema.licenseActivations.licenseId, license.id));
-      const activationIds = activationRows.map(activation => activation.id);
+      const now = new Date();
+      await tx
+        .update(schema.licenseActivations)
+        .set({ status: 'deactivated', deactivatedAt: now, updatedAt: now })
+        .where(and(eq(schema.licenseActivations.licenseId, license.id), eq(schema.licenseActivations.status, 'active')));
 
-      await tx.delete(schema.licenseEvents).where(
-        activationIds.length > 0
-          ? or(eq(schema.licenseEvents.licenseId, license.id), inArray(schema.licenseEvents.activationId, activationIds))
-          : eq(schema.licenseEvents.licenseId, license.id),
-      );
+      await tx
+        .update(schema.licenses)
+        .set({ status: 'revoked', updatedAt: now })
+        .where(eq(schema.licenses.id, license.id));
 
-      await tx.delete(schema.licenseActivations).where(eq(schema.licenseActivations.licenseId, license.id));
-      await tx.delete(schema.licenses).where(eq(schema.licenses.id, license.id));
+      await tx.insert(schema.licenseEvents).values({
+        licenseId: license.id,
+        eventType: 'revoked_by_customer',
+        metadata: { actor: customerEmail },
+      });
+    });
+  }
+
+  async revokeLicense(licenseId: string): Promise<void> {
+    await this.db.transaction(async tx => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`revoke-license:${licenseId}`}))`);
+
+      const rows = await tx
+        .select()
+        .from(schema.licenses)
+        .where(eq(schema.licenses.id, licenseId))
+        .limit(1);
+      const license = rows[0];
+
+      if (!license) {
+        throw new NotFoundException('License not found');
+      }
+
+      const now = new Date();
+      await tx
+        .update(schema.licenseActivations)
+        .set({ status: 'deactivated', deactivatedAt: now, updatedAt: now })
+        .where(and(eq(schema.licenseActivations.licenseId, license.id), eq(schema.licenseActivations.status, 'active')));
+
+      await tx
+        .update(schema.licenses)
+        .set({ status: 'revoked', updatedAt: now })
+        .where(eq(schema.licenses.id, license.id));
+
+      await tx.insert(schema.licenseEvents).values({
+        licenseId: license.id,
+        eventType: 'revoked_by_admin',
+        metadata: { previousStatus: license.status },
+      });
     });
   }
 
   private async toSummaries(rows: schema.License[]): Promise<LicenseSummaryDto[]> {
-    const summaries: LicenseSummaryDto[] = [];
-    for (const license of rows) {
-      const activeDevices = await this.countActiveDevices(license.id);
-      summaries.push({
-        id: license.id,
-        customerEmail: license.customerEmail,
-        licensePrefix: license.licensePrefix,
-        plan: license.plan,
-        status: license.status,
-        seats: license.seats,
-        maxDevices: license.maxDevices,
-        activeDevices,
-        expiresAt: license.expiresAt,
-        createdAt: license.createdAt,
-        updatedAt: license.updatedAt,
-      });
+    if (rows.length === 0) {
+      return [];
     }
+    const licenseIds = rows.map(row => row.id);
+    const activeCounts = await this.db
+      .select({
+        licenseId: schema.licenseActivations.licenseId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(schema.licenseActivations)
+      .where(
+        and(
+          inArray(schema.licenseActivations.licenseId, licenseIds),
+          eq(schema.licenseActivations.status, 'active'),
+        ),
+      )
+      .groupBy(schema.licenseActivations.licenseId);
 
-    return summaries;
+    const countByLicenseId = new Map<string, number>(
+      activeCounts.map(entry => [entry.licenseId, Number(entry.count) || 0]),
+    );
+
+    return rows.map(license => ({
+      id: license.id,
+      customerEmail: license.customerEmail,
+      licensePrefix: license.licensePrefix,
+      plan: license.plan,
+      status: license.status,
+      seats: license.seats,
+      maxDevices: license.maxDevices,
+      activeDevices: countByLicenseId.get(license.id) ?? 0,
+      expiresAt: license.expiresAt,
+      createdAt: license.createdAt,
+      updatedAt: license.updatedAt,
+    }));
   }
 
   async activate(dto: ActivateLicenseDto): Promise<ActivationResponseDto> {

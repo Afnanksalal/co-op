@@ -1,3 +1,4 @@
+mod agent_runtime;
 mod chat;
 mod constants;
 mod context_manager;
@@ -8,6 +9,7 @@ mod knowledge_store;
 mod license;
 mod memory;
 mod memory_store;
+mod ops_store;
 mod outreach;
 mod outreach_helpers;
 mod providers;
@@ -29,6 +31,11 @@ mod workspace;
 
 use tauri::Manager;
 
+pub use agent_runtime::commands::{
+    approve_staged_proposal, get_ops_overview, reject_staged_proposal, remove_decision_trace,
+    remove_scheduled_job, retry_scheduled_job, save_decision_trace, save_ops_budget_policy,
+    stage_agent_proposal, trigger_scheduler_tick,
+};
 pub use chat::{run_agent_chat, delete_chat_session, pin_chat_session, cancel_chat, ChatCancelFlag};
 pub use graph::get_knowledge_graph;
 pub use license::{
@@ -37,14 +44,17 @@ pub use license::{
 };
 pub use memory::{save_business_memory, search_business_memory};
 pub use outreach::{
-    create_campaign, create_lead, discover_leads, generate_campaign_emails,
-    send_campaign_emails, send_single_campaign_email, update_campaign_email,
+    create_campaign, create_lead, delete_lead, discover_leads, generate_campaign_emails,
+    send_campaign_emails, send_single_campaign_email, update_campaign_email, update_lead,
 };
 pub use rag::{add_knowledge_document, search_knowledge};
 pub use research::run_research_query;
 pub use settings::save_model_settings;
 pub use storage::acknowledge_local_warning;
-pub use tools::{analyze_pitch_deck, run_alert_now, run_calculator, save_alert, save_cap_table};
+pub use tools::{
+    analyze_pitch_deck, delete_alert, delete_cap_table, delete_pitch_deck, run_alert_now,
+    run_calculator, save_alert, save_cap_table,
+};
 pub use workflows::*;
 pub use workspace::{save_bookmark, save_integration, save_workspace_profile};
 
@@ -56,15 +66,25 @@ pub fn run() {
             add_knowledge_document,
             acknowledge_local_warning,
             analyze_pitch_deck,
+            approve_staged_proposal,
             clear_activation,
             create_campaign,
             create_lead,
+            delete_alert,
+            delete_cap_table,
+            delete_lead,
+            delete_pitch_deck,
             discover_leads,
             generate_campaign_emails,
             get_activation_state,
             get_knowledge_graph,
             get_machine_fingerprint,
+            get_ops_overview,
             heartbeat_license,
+            reject_staged_proposal,
+            remove_decision_trace,
+            remove_scheduled_job,
+            retry_scheduled_job,
             run_agent_chat,
             cancel_chat,
             delete_chat_session,
@@ -79,14 +99,19 @@ pub fn run() {
             save_business_memory,
             save_bookmark,
             save_cap_table,
+            save_decision_trace,
             save_integration,
             save_model_settings,
+            save_ops_budget_policy,
             save_workspace_profile,
             search_knowledge,
             search_business_memory,
             send_campaign_emails,
             send_single_campaign_email,
+            stage_agent_proposal,
+            trigger_scheduler_tick,
             update_campaign_email,
+            update_lead,
         ])
         .setup(|app| {
             app.manage(ChatCancelFlag::default());
@@ -98,6 +123,7 @@ pub fn run() {
                 )?;
             }
             let handle = app.handle().clone();
+            agent_runtime::scheduler::spawn_heartbeat_scheduler(handle.clone());
             tauri::async_runtime::spawn(async move {
                 if let Ok(state) = crate::storage::load_or_create_state(&handle) {
                     if let Ok(settings) = crate::validation::validate_read_only(&state.model_settings) {
