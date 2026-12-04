@@ -212,6 +212,7 @@ export function LocalCoOpShell() {
       !['activation', 'settings', 'onboarding'].includes(nextView)
         ? 'onboarding'
         : nextView;
+    setError('');
     setView(guardedView);
     setMobileMenuOpen(false);
   }

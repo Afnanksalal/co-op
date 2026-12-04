@@ -151,7 +151,7 @@ export function RagPanel({
 
       {showVaultSync && (
         <form
-          className="coop-surface flex flex-wrap items-center gap-2 rounded-xl p-4"
+          className="coop-surface space-y-2 rounded-xl p-4"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!vaultPath.trim() || vaultBusy) return;
@@ -170,16 +170,18 @@ export function RagPanel({
             }
           }}
         >
-          <Input
-            value={vaultPath}
-            onChange={(e) => setVaultPath(e.target.value)}
-            placeholder="Path to Obsidian vault or local folder (e.g. D:\Notes\Company)"
-            className="h-9 flex-1 text-sm"
-          />
-          <Button type="submit" size="sm" className="h-9 px-4 text-sm" disabled={vaultBusy || !vaultPath.trim()}>
-            {vaultBusy ? 'Syncing…' : 'Sync'}
-          </Button>
-          {vaultStatus && <p className="w-full text-xs text-muted-foreground">{vaultStatus}</p>}
+          <div className="flex w-full items-center gap-2">
+            <Input
+              value={vaultPath}
+              onChange={(e) => setVaultPath(e.target.value)}
+              placeholder="Path to Obsidian vault or local folder (e.g. D:\Notes\Company)"
+              className="h-9 min-w-0 flex-1 text-sm"
+            />
+            <Button type="submit" size="sm" className="h-9 shrink-0 px-4 text-sm" disabled={vaultBusy || !vaultPath.trim()}>
+              {vaultBusy ? 'Syncing…' : 'Sync'}
+            </Button>
+          </div>
+          {vaultStatus && <p className="text-xs text-muted-foreground">{vaultStatus}</p>}
         </form>
       )}
 
