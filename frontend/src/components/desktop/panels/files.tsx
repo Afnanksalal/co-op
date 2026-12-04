@@ -27,6 +27,7 @@ export function RagPanel({
   state,
   busyAction,
   runWithState,
+  onSummonCopilot,
 }: {
   state: DesktopState;
   busyAction: string;
@@ -35,6 +36,7 @@ export function RagPanel({
     action: () => Promise<DesktopState>,
     success: string
   ) => Promise<boolean>;
+  onSummonCopilot?: (seed?: { agentType?: string; prompt?: string }) => void;
 }) {
   const maxFileChars = 250_000;
   const [document, setDocument] = useState({ title: '', source: '', content: '' });
@@ -210,7 +212,18 @@ export function RagPanel({
 
       <section className="coop-surface rounded-xl p-5">
         {graphError && <Notice tone="error" text={graphError} />}
-        <KnowledgeCanvas graph={graph} />
+        <KnowledgeCanvas
+          graph={graph}
+          onAskAboutNode={
+            onSummonCopilot
+              ? (node) =>
+                  onSummonCopilot({
+                    agentType: 'operations',
+                    prompt: `Analyze "${node.label}" (${node.nodeType}) and recommend concrete next actions.`,
+                  })
+              : undefined
+          }
+        />
       </section>
 
       <div className="min-w-0 space-y-5">

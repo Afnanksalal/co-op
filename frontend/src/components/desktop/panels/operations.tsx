@@ -77,14 +77,22 @@ export function OperationsPanel({
     setBusy(`${action}:${id}`);
     setError('');
     try {
-      if (action === 'approve') {
-        await approveStagedProposal(id);
-        setMessage('Executed.');
-      } else {
-        await rejectStagedProposal(id);
-        setMessage('Rejected.');
-      }
-      await Promise.all([loadOps(), refreshWorkspace()]);
+      const updated =
+        action === 'approve'
+          ? await approveStagedProposal(id)
+          : await rejectStagedProposal(id);
+      setMessage(action === 'approve' ? 'Executed.' : 'Rejected.');
+      setOps((prev) =>
+        prev
+          ? {
+              ...prev,
+              proposals: prev.proposals.map((p) =>
+                p.id === id ? { ...p, status: updated.status } : p
+              ),
+            }
+          : prev
+      );
+      await refreshWorkspace();
     } catch (err) {
       setError(errorMessage(err, `Failed to ${action}`));
     } finally {

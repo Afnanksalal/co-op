@@ -437,12 +437,46 @@ export async function stageAgentProposal(request: StageProposalRequest): Promise
 }
 
 export async function approveStagedProposal(proposalId: string): Promise<StagedProposal> {
-  if (!isTauriRuntime()) throwDesktopOnly('Proposal execution');
+  if (!isTauriRuntime()) {
+    return {
+      id: proposalId,
+      runId: 'preview',
+      toolName: 'preview',
+      title: 'Preview action',
+      summary: 'Approved in browser preview.',
+      riskTier: 'low',
+      payloadJson: '{}',
+      diffPreview: '',
+      status: 'executed',
+      idempotencyKey: proposalId,
+      createdAt: new Date().toISOString(),
+      decidedAt: new Date().toISOString(),
+      executedAt: new Date().toISOString(),
+      executionError: null,
+    };
+  }
   return invokeDesktop<StagedProposal>('approve_staged_proposal', { proposalId });
 }
 
 export async function rejectStagedProposal(proposalId: string): Promise<StagedProposal> {
-  if (!isTauriRuntime()) throwDesktopOnly('Proposal rejection');
+  if (!isTauriRuntime()) {
+    return {
+      id: proposalId,
+      runId: 'preview',
+      toolName: 'preview',
+      title: 'Preview action',
+      summary: 'Rejected in browser preview.',
+      riskTier: 'low',
+      payloadJson: '{}',
+      diffPreview: '',
+      status: 'rejected',
+      idempotencyKey: proposalId,
+      createdAt: new Date().toISOString(),
+      decidedAt: new Date().toISOString(),
+      executedAt: null,
+      executionError: null,
+    };
+  }
   return invokeDesktop<StagedProposal>('reject_staged_proposal', { proposalId });
 }
 

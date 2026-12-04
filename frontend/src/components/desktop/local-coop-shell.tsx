@@ -17,6 +17,7 @@ import { CommandPalette } from './command-palette';
 import { CopilotDrawer } from './copilot-drawer';
 import { DesktopHeader } from './desktop-header';
 import { DesktopMobileNav, DesktopSidebar } from './desktop-sidebar';
+import { primaryViewFor } from './navigation';
 import { Notice } from './shared';
 import { ActivationPanel } from './panels/activation';
 import { ChatPanel } from './panels/chat';
@@ -250,7 +251,7 @@ export function LocalCoOpShell() {
         />
 
         <motion.div
-          key={view}
+          key={primaryViewFor(view)}
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.14, ease: 'easeOut' }}
@@ -295,6 +296,7 @@ export function LocalCoOpShell() {
               setMessage={setMessage}
               setBusyAction={setBusyAction}
               onNavigate={openView}
+              onSummonCopilot={summonCopilot}
             />
           )}
           {!lockedView && view === 'chat' && state && (

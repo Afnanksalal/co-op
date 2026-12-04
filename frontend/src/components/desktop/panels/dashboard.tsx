@@ -62,9 +62,20 @@ export function DashboardPanel({
   async function handleDecision(action: 'approve' | 'reject', id: string) {
     setBusyId(id);
     try {
-      if (action === 'approve') await approveStagedProposal(id);
-      else await rejectStagedProposal(id);
-      setOps(await getOpsOverview());
+      const updated =
+        action === 'approve'
+          ? await approveStagedProposal(id)
+          : await rejectStagedProposal(id);
+      setOps((prev) =>
+        prev
+          ? {
+              ...prev,
+              proposals: prev.proposals.map((p) =>
+                p.id === id ? { ...p, status: updated.status } : p
+              ),
+            }
+          : prev
+      );
     } finally {
       setBusyId('');
     }

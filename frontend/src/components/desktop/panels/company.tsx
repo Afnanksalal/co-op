@@ -39,6 +39,7 @@ export function CompanyPanel({
   setMessage,
   setBusyAction,
   onNavigate,
+  onSummonCopilot,
 }: {
   state: DesktopState;
   activeView: View;
@@ -55,6 +56,7 @@ export function CompanyPanel({
   setMessage: (value: string) => void;
   setBusyAction: (value: string) => void;
   onNavigate: (view: View) => void;
+  onSummonCopilot?: (seed?: { agentType?: string; prompt?: string }) => void;
 }) {
   const [localTab, setLocalTab] = useState<CompanyTab>('files');
   const routedTab = viewToTab[activeView] ?? 'files';
@@ -108,7 +110,12 @@ export function CompanyPanel({
           />
         )}
         {activeTab === 'files' && (
-          <RagPanel state={state} busyAction={busyAction} runWithState={runWithState} />
+          <RagPanel
+            state={state}
+            busyAction={busyAction}
+            runWithState={runWithState}
+            onSummonCopilot={onSummonCopilot}
+          />
         )}
         {activeTab === 'memory' && (
           <MemoryPanel state={state} busyAction={busyAction} runWithState={runWithState} />
