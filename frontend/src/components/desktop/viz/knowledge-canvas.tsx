@@ -36,13 +36,15 @@ export function KnowledgeCanvas({
 
   const kinds = useMemo(() => {
     const set = new Set<string>();
-    for (const n of nodes) set.add(n.kind);
+    for (const n of nodes) set.add(n.nodeType);
     return ['all', ...Array.from(set)];
   }, [nodes]);
 
   const visibleNodes = useMemo(() => {
     const filtered =
-      kindFilter === 'all' ? nodes : nodes.filter((n) => n.kind === kindFilter || n.kind === 'company');
+      kindFilter === 'all'
+        ? nodes
+        : nodes.filter((n) => n.nodeType === kindFilter || n.nodeType === 'company');
     return filtered.slice(0, 48);
   }, [nodes, kindFilter]);
 
@@ -50,7 +52,7 @@ export function KnowledgeCanvas({
     const map = new Map<string, { x: number; y: number }>();
     const cx = 340;
     const cy = 200;
-    const companyNode = visibleNodes.find((n) => n.kind === 'company') ?? visibleNodes[0];
+    const companyNode = visibleNodes.find((n) => n.nodeType === 'company') ?? visibleNodes[0];
     if (companyNode) {
       map.set(companyNode.id, { x: cx, y: cy });
     }
@@ -175,7 +177,7 @@ export function KnowledgeCanvas({
                 if (!pos) return null;
                 const isSelected = selectedNode?.id === node.id;
                 const isNeighbor = connectedIds.has(node.id);
-                const r = node.kind === 'company' ? 14 : isSelected ? 10 : 7;
+                const r = node.nodeType === 'company' ? 14 : isSelected ? 10 : 7;
                 return (
                   <g
                     key={node.id}
@@ -186,7 +188,7 @@ export function KnowledgeCanvas({
                   >
                     <circle
                       r={r}
-                      fill={nodeColor(node.kind)}
+                      fill={nodeColor(node.nodeType)}
                       className={isSelected ? 'stroke-foreground' : 'stroke-background'}
                       strokeWidth={isSelected ? 2.5 : 1.5}
                     />
@@ -209,9 +211,14 @@ export function KnowledgeCanvas({
             <div className="space-y-3">
               <div>
                 <Badge variant="outline" className="capitalize">
-                  {selectedNode.kind}
+                  {selectedNode.nodeType}
                 </Badge>
                 <h4 className="mt-2 font-medium leading-snug">{selectedNode.label}</h4>
+                {selectedNode.summary && (
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {selectedNode.summary}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
