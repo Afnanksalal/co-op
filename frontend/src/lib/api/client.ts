@@ -10,9 +10,12 @@ import type {
   LicenseSummary,
 } from './types';
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, '') || '';
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || '';
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, '') ||
-  (process.env.NODE_ENV === 'development' ? 'http://localhost:3000/api/v1' : '');
+  (SUPABASE_URL ? `${SUPABASE_URL}/functions/v1` : '') ||
+  (process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:54321/functions/v1' : '');
 const REQUEST_TIMEOUT_MS = 15000;
 const TOKEN_REFRESH_WINDOW_SECONDS = 60;
 
@@ -66,6 +69,10 @@ class ApiClient {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
+
+    if (SUPABASE_ANON_KEY) {
+      headers.apikey = SUPABASE_ANON_KEY;
+    }
 
     if (authenticated) {
       headers.Authorization = `Bearer ${await this.getAccessToken(forceRefresh)}`;
@@ -164,6 +171,13 @@ class ApiClient {
   deleteMyLicense(licenseId: string): Promise<void> {
     return this.request<void>(`/licenses/mine/${encodeURIComponent(licenseId)}`, {
       method: 'DELETE',
+      authenticated: true,
+    });
+  }
+
+  revokeLicense(licenseId: string): Promise<void> {
+    return this.request<void>(`/licenses/${encodeURIComponent(licenseId)}/revoke`, {
+      method: 'POST',
       authenticated: true,
     });
   }

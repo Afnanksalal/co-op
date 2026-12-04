@@ -30,7 +30,7 @@ Cloud services are intentionally narrow. Customer prompts, outputs, company file
 ## What Is Included
 
 - Public web site, login, account center, download page, legal pages, and admin license console.
-- NestJS license backend for license generation, soft revocation (customer & admin), activation, heartbeat, deactivation, health checks, and existing-user backfill.
+- Supabase cloud license backend (`supabase/functions/licenses/` + SQL migration + RLS) for license generation, soft revocation (customer & admin), activation, heartbeat, deactivation, Ed25519 entitlement signing, and health checks — zero Render/Docker server required.
 - Tauri desktop app for onboarding, Today, **Ops & Approvals** (staged Morning Approval Queue, immutable execution receipts, monthly cloud spend caps & token ledger, Company Brain decision traces, and scheduled background heartbeats with DLQ), Ask, a unified Company workspace, Customers, Money, account settings, license status, private files, local search, business memory, work plans, research, outreach, pitch review, calculators, and ownership tools.
 - Simplified desktop navigation built around owner jobs: Today, Ops & Approvals, Ask, Company, Customers, and Money. Profile, files, memory, and research live together under Company; Settings and License live in the account menu.
 - Advisor chat with live, owner-facing progress feedback for context loading, file checks, memory lookup, source search, review, and local save steps. The UI shows workflow state, not hidden chain-of-thought.
@@ -53,16 +53,16 @@ Those areas should not be reintroduced without a recorded product decision.
 ## Repository Layout
 
 ```text
-backend/              NestJS cloud license control plane
+supabase/             Supabase Postgres migrations and Deno Edge Functions license control plane
 frontend/             Next.js web app and Tauri desktop UI
-frontend/src-tauri/   Rust runtime for local activation, storage, providers, and workflows
+frontend/src-tauri/   Rust runtime for local activation, storage, ops.db, providers, and workflows
 docs/                 Architecture, operations, licensing, data, and product references
 AGENTS.md             Operating contract for humans and coding agents
 ```
 
 Important implementation anchors:
 
-- `backend/src/modules/licenses/` contains activation, heartbeat, deactivation, self-service, and admin license flows.
+- `supabase/functions/licenses/` contains activation, heartbeat, deactivation, self-service, soft revocation, and admin license flows.
 - `backend/src/database/schema/licenses.schema.ts` is the cloud license schema source of truth.
 - `frontend/src/app/` contains public web routes, account routes, admin routes, legal pages, and the desktop route.
 - `frontend/src/components/desktop/` contains the installed desktop UI modules.

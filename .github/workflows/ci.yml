@@ -11,22 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (NestJS)
+  supabase-edge:
+    name: Cloud Backend (Supabase Edge Functions)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: denoland/setup-deno@v2
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          deno-version: v2.x
+      - run: deno check supabase/functions/licenses/index.ts
+      - run: deno test supabase/functions/licenses/crypto.test.ts
 
   frontend:
     name: Frontend (Next.js)

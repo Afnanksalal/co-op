@@ -1,5 +1,0 @@
-.git
-.gitignore
-*.log
-.breachscope-sandbox.Dockerfile
-.dockerignore.breachscope-bak

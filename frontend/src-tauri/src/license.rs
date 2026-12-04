@@ -98,7 +98,7 @@ pub async fn activate_license(
     };
 
     let response = http_client()?
-        .post(format!("{}/api/v1/licenses/activate", cloud_base_url))
+        .post(format!("{}/licenses/activate", cloud_base_url))
         .json(&payload)
         .send()
         .await
@@ -161,7 +161,7 @@ pub async fn heartbeat_license(app: AppHandle) -> Result<DesktopStateResponse, S
     let cloud_base_url = pinned_cloud_base_url()?;
 
     let response = http_client()?
-        .post(format!("{}/api/v1/licenses/heartbeat", cloud_base_url))
+        .post(format!("{}/licenses/heartbeat", cloud_base_url))
         .json(&payload)
         .send()
         .await
@@ -214,7 +214,7 @@ pub async fn clear_activation(app: AppHandle) -> Result<DesktopStateResponse, St
                 // Best-effort cloud deactivation so device slots are freed when online.
                 if let Ok(client) = http_client() {
                     let _ = client
-                        .post(format!("{cloud_base_url}/api/v1/licenses/deactivate"))
+                        .post(format!("{cloud_base_url}/licenses/deactivate"))
                         .json(&payload)
                         .send()
                         .await;

@@ -15,9 +15,8 @@ Co-Op is local-first business management software with a cloud license control p
 
 ## Workspace Map
 
-- `backend/` is the NestJS license control plane.
-- `backend/src/modules/licenses/` contains activation, heartbeat, deactivation, and admin license generation.
-- `backend/src/database/schema/licenses.schema.ts` is the source of truth for the cloud license schema.
+- `supabase/` is the Supabase Postgres migration (`supabase/migrations/`) and Deno Edge Function (`supabase/functions/licenses/`) license control plane.
+- `supabase/migrations/0001_licenses.sql` is the source of truth for the cloud license schema and RLS policies.
 - `frontend/` is the Next.js public site, account UI, admin license UI, and desktop UI shell.
 - `frontend/src-tauri/` is the Rust Tauri runtime that stores local activation state, model routing settings, and workflow run history.
 - `docs/` contains durable architecture, licensing, orchestration, and operations references.
@@ -28,12 +27,11 @@ Co-Op is local-first business management software with a cloud license control p
 Run the narrowest relevant checks while iterating. Before shipping product changes, run the full suite:
 
 ```bash
-cd backend
-npm test
-npm run build
-npm audit --audit-level=low
+deno check supabase/functions/licenses/index.ts
+deno test supabase/functions/licenses/crypto.test.ts
 
-cd ../frontend
+cd frontend
+npm test
 npm run typecheck
 npm run build
 npm run build:tauri

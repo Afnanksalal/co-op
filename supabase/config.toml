@@ -1,0 +1,15 @@
+project_id = "co-op"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+major_version = 15
+
+[functions.licenses]
+# Device endpoints (activate, heartbeat, deactivate, health) authenticate via
+# license keys / activation tokens rather than Supabase user JWTs.
+# User and admin routes verify the Supabase JWT explicitly inside the function.
+verify_jwt = false
