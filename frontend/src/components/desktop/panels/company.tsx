@@ -1,23 +1,19 @@
 'use client';
 
-import { Sparkle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import type { DesktopState, StartupProfile } from '@/lib/desktop/runtime';
 import type { View } from '../shell-types';
 import { DesktopPage, SegmentedControl } from '../shared';
-import { workspaceCompletion } from '../utils';
 import { CompanyOverview } from './company-overview';
 import { RagPanel } from './files';
 import { MemoryPanel } from './memory';
 import { ResearchPanel } from './research';
 import { WorkspacePanel } from './workspace';
 
-type CompanyTab = 'overview' | 'profile' | 'files' | 'memory' | 'research';
+type CompanyTab = 'files' | 'research' | 'memory' | 'profile' | 'overview';
 
 const viewToTab: Partial<Record<View, CompanyTab>> = {
-  workspace: 'overview',
+  workspace: 'files',
   rag: 'files',
   memory: 'memory',
   research: 'research',
@@ -60,10 +56,9 @@ export function CompanyPanel({
   setBusyAction: (value: string) => void;
   onNavigate: (view: View) => void;
 }) {
-  const [localTab, setLocalTab] = useState<CompanyTab>('overview');
-  const routedTab = viewToTab[activeView] ?? 'overview';
+  const [localTab, setLocalTab] = useState<CompanyTab>('files');
+  const routedTab = viewToTab[activeView] ?? 'files';
   const activeTab = activeView === 'workspace' ? localTab : routedTab;
-  const completion = workspaceCompletion(profile);
 
   useEffect(() => {
     if (activeView !== 'workspace') {
@@ -79,50 +74,19 @@ export function CompanyPanel({
 
   return (
     <DesktopPage className="space-y-4">
-      <section className="sticky top-0 z-20 -mx-1 bg-background/95 px-1 pb-3 backdrop-blur">
-        <div className="rounded-lg border border-border/50 bg-card p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={completion >= 70 ? 'success' : 'warning'}>
-                  {completion >= 70 ? 'Ready' : 'Needs context'}
-                </Badge>
-                <Badge variant="outline">{state.documents.length} files</Badge>
-                <Badge variant="outline">{state.memories.length} memories</Badge>
-                <Badge variant="outline">{state.researchRuns.length} research notes</Badge>
-              </div>
-              <h2 className="mt-3 text-xl font-semibold tracking-normal sm:text-2xl">
-                {profile.companyName || 'Company'}
-              </h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                Business context, files, memory, and research in one workspace.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => onNavigate('chat')}>
-                <Sparkle className="h-4 w-4" weight="fill" />
-                Ask
-              </Button>
-              <Button variant="outline" onClick={() => openTab('files')}>
-                Add file
-              </Button>
-            </div>
-          </div>
-          <div className="mt-4">
-            <SegmentedControl
-              value={activeTab}
-              onChange={openTab}
-              options={[
-                { id: 'overview', label: 'Overview' },
-                { id: 'profile', label: 'Profile' },
-                { id: 'files', label: 'Files' },
-                { id: 'memory', label: 'Memory' },
-                { id: 'research', label: 'Research' },
-              ]}
-            />
-          </div>
-        </div>
-      </section>
+      <div className="flex items-center justify-between gap-3">
+        <SegmentedControl
+          value={activeTab}
+          onChange={openTab}
+          options={[
+            { id: 'files', label: 'Graph & Files' },
+            { id: 'research', label: 'Research' },
+            { id: 'memory', label: 'Memory' },
+            { id: 'profile', label: 'Profile' },
+            { id: 'overview', label: 'Overview' },
+          ]}
+        />
+      </div>
 
       <div className="min-w-0">
         {activeTab === 'overview' && (

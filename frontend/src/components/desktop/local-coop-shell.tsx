@@ -254,18 +254,12 @@ export function LocalCoOpShell() {
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.14, ease: 'easeOut' }}
-          className={`mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-7 ${
+          className={`mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-4 py-3 sm:px-6 md:px-6 md:py-4 ${
             fixedWorkbench
-              ? 'flex-col gap-4 overflow-hidden'
-              : 'coop-page-scroll coop-scrollbar flex-col gap-5'
+              ? 'flex-col gap-3 overflow-hidden'
+              : 'coop-page-scroll coop-scrollbar flex-col gap-4'
           }`}
         >
-          {state && !runtimeAvailable && !screenshotMode && (
-            <Notice
-              tone="warning"
-              text="This preview can show the interface. Install or run Co-Op Desktop to use local business tools."
-            />
-          )}
           {error && <Notice tone="error" text={error} />}
 
           {lockedView && <LockedPanel onActivate={() => openView('activation')} />}

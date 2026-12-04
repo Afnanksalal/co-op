@@ -3,25 +3,25 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Brain,
-  Briefcase,
-  Calculator,
-  CheckSquareOffset,
+  ClockCountdown,
   Key,
   MagnifyingGlass,
+  Play,
   TerminalWindow,
-  UsersThree,
 } from '@phosphor-icons/react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   approveStagedProposal,
   getOpsOverview,
   rejectStagedProposal,
+  triggerSchedulerTick,
   type DesktopState,
   type OpsOverview,
 } from '@/lib/desktop/runtime';
 import type { View } from '../shell-types';
-import { workspaceCompletion } from '../utils';
+import { FunnelBar } from '../viz/funnel-bar';
+import { Sparkline } from '../viz/sparkline';
 
 export function DashboardPanel({
   state,
@@ -42,9 +42,11 @@ export function DashboardPanel({
       .catch(() => undefined);
   }, []);
 
-  const completion = workspaceCompletion(state.workspace);
   const pending = ops?.proposals.filter((p) => p.status === 'pending') ?? [];
-  const nextApproval = pending[0] ?? null;
+  const withEmailCount = state.leads.filter((l) => l.email.trim().length > 0).length;
+  const highFitCount = state.leads.filter((l) => l.leadScore >= 70).length;
+  const draftedCount = state.campaignEmails.length;
+  const sentCount = state.campaignEmails.filter((e) => e.status === 'sent').length;
 
   function handleAsk(event: React.FormEvent) {
     event.preventDefault();
@@ -57,7 +59,7 @@ export function DashboardPanel({
     setQuickPrompt('');
   }
 
-  async function handleQuickDecision(action: 'approve' | 'reject', id: string) {
+  async function handleDecision(action: 'approve' | 'reject', id: string) {
     setBusyId(id);
     try {
       if (action === 'approve') await approveStagedProposal(id);
@@ -68,140 +70,214 @@ export function DashboardPanel({
     }
   }
 
-  const shortcuts: { id: View; label: string; meta: string; icon: typeof Briefcase }[] = [
-    { id: 'ops', label: 'Approvals', meta: `${pending.length} pending`, icon: CheckSquareOffset },
-    { id: 'outreach', label: 'Customers', meta: `${state.leads.length} prospects`, icon: UsersThree },
-    { id: 'rag', label: 'Knowledge', meta: `${state.documents.length} files`, icon: Brain },
-    { id: 'tools', label: 'Money', meta: `${state.capTables.length} models`, icon: Calculator },
-  ];
-
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 py-4">
-      {/* Calm Header + Single Input */}
-      <section className="space-y-4">
-        <div className="flex items-baseline justify-between gap-4">
-          <div>
-            <h2 className="font-serif text-3xl font-semibold tracking-tight">
-              {state.workspace.companyName || 'Co-Op'}
-            </h2>
-            {state.workspace.tagline && (
-              <p className="mt-1 text-sm text-muted-foreground">{state.workspace.tagline}</p>
-            )}
-          </div>
-          {completion < 100 && (
+    <div className="space-y-4">
+      {/* Row 1: Compact Action Command Bar */}
+      <form onSubmit={handleAsk} className="flex items-center gap-2">
+        <div className="flex h-9 flex-1 items-center gap-2 rounded-lg border border-border bg-card px-3 focus-within:border-foreground">
+          <TerminalWindow className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <input
+            value={quickPrompt}
+            onChange={(e) => setQuickPrompt(e.target.value)}
+            placeholder="Command Copilot — add a prospect, log a decision, schedule a monitor…"
+            className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+          />
+          <kbd className="hidden rounded border border-border/70 px-1 font-mono text-[10px] text-muted-foreground sm:inline">
+            ⌘J
+          </kbd>
+        </div>
+        <Button type="submit" size="sm" className="h-9 px-4 text-xs" disabled={!quickPrompt.trim()}>
+          Ask
+        </Button>
+      </form>
+
+      {/* Row 2: Actionable Split — Approval Queue (Left) + Spend & Heartbeats (Right) */}
+      <section className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        {/* Actionable Approval Queue */}
+        <div className="coop-surface rounded-xl p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium">Action Queue</span>
+              <Badge variant={pending.length > 0 ? 'warning' : 'success'}>
+                {pending.length}
+              </Badge>
+            </div>
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 text-xs text-muted-foreground"
-              onClick={() => onNavigate('workspace')}
+              className="h-7 px-2 text-xs text-muted-foreground"
+              onClick={() => onNavigate('ops')}
             >
-              Setup {completion}% <ArrowRight className="ml-1 h-3 w-3" />
+              All <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
+          </div>
+
+          {pending.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">
+              Queue clear. Ask Copilot to stage leads, decisions, or alerts.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {pending.slice(0, 4).map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-lg border border-border/60 bg-background/80 p-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{item.title}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {item.summary}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        className="h-7 px-2.5 text-xs"
+                        disabled={busyId === item.id}
+                        onClick={() => void handleDecision('approve', item.id)}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-xs"
+                        disabled={busyId === item.id}
+                        onClick={() => void handleDecision('reject', item.id)}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  </div>
+                  {item.diffPreview && (
+                    <pre className="mt-2 overflow-x-auto rounded bg-muted/50 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+                      {item.diffPreview}
+                    </pre>
+                  )}
+                </article>
+              ))}
+            </div>
           )}
         </div>
 
-        <form onSubmit={handleAsk} className="flex gap-2">
-          <div className="flex flex-1 items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2.5 transition-colors focus-within:border-foreground">
-            <TerminalWindow className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <input
-              value={quickPrompt}
-              onChange={(e) => setQuickPrompt(e.target.value)}
-              placeholder="Ask anything, add a prospect, or log a decision…"
-              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        {/* Live Telemetry: Spend Sparkline + Active Heartbeats */}
+        <div className="space-y-4">
+          <div className="coop-surface rounded-xl p-4">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium">AI Spend</span>
+              <span className="font-mono text-xs tabular-nums">
+                ${(ops?.budgetStatus.spentUsd ?? 0).toFixed(2)}{' '}
+                <span className="text-muted-foreground">
+                  / ${(ops?.budgetStatus.monthlyCapUsd ?? 25).toFixed(0)}
+                </span>
+              </span>
+            </div>
+            <Sparkline
+              data={[...(ops?.recentUsage ?? [])]
+                .reverse()
+                .map((u, idx) => ({
+                  label: `#${idx + 1} ${u.surface}`,
+                  value: u.totalTokens,
+                  detail: `$${u.estimatedCostUsd.toFixed(2)}`,
+                }))}
+              formatValue={(v) => `${Math.round(v).toLocaleString()} tok`}
+              emptyText="No cloud spend yet."
+              height={92}
             />
           </div>
-          <Button type="submit" className="h-10 px-5" disabled={!quickPrompt.trim()}>
-            Ask
-          </Button>
-        </form>
+
+          <div className="coop-surface rounded-xl p-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-medium">
+                <ClockCountdown className="h-3.5 w-3.5 text-muted-foreground" />
+                Heartbeats
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 px-2 text-xs"
+                onClick={() => void triggerSchedulerTick().then(() => getOpsOverview().then(setOps))}
+              >
+                <Play className="h-3 w-3" />
+                Run
+              </Button>
+            </div>
+            <div className="space-y-1.5">
+              {(ops?.scheduledJobs ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">No scheduled jobs.</p>
+              ) : (
+                ops!.scheduledJobs.slice(0, 3).map((job) => (
+                  <div
+                    key={job.id}
+                    className="flex items-center justify-between gap-2 rounded border border-border/50 bg-background/60 px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="truncate font-medium">{job.name}</span>
+                    <Badge variant={job.lastStatus === 'dlq' ? 'destructive' : 'outline'}>
+                      {job.cadence}
+                    </Badge>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* 3 Calm Numbers */}
-      <section className="grid grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('ops')}
-          className="coop-surface coop-surface-interactive rounded-xl p-5 text-left"
-        >
-          <p className="text-xs text-muted-foreground">Pending approvals</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{pending.length}</p>
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('ops')}
-          className="coop-surface coop-surface-interactive rounded-xl p-5 text-left"
-        >
-          <p className="text-xs text-muted-foreground">Monthly spend</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
-            ${(ops?.budgetStatus.spentUsd ?? 0).toFixed(2)}
-            <span className="text-sm font-normal text-muted-foreground">
-              {' '}
-              / ${(ops?.budgetStatus.monthlyCapUsd ?? 25).toFixed(0)}
-            </span>
-          </p>
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('outreach')}
-          className="coop-surface coop-surface-interactive rounded-xl p-5 text-left"
-        >
-          <p className="text-xs text-muted-foreground">Prospects</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{state.leads.length}</p>
-        </button>
-      </section>
-
-      {/* Next Pending Approval (only shown when something needs you) */}
-      {nextApproval && (
-        <section className="coop-surface flex flex-wrap items-center justify-between gap-4 rounded-xl p-5">
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Needs approval</p>
-            <p className="mt-1 truncate font-medium">{nextApproval.title}</p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">{nextApproval.summary}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+      {/* Row 3: Live Customer Pipeline Funnel + Company Decisions */}
+      <section className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <div className="coop-surface rounded-xl p-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-xs font-medium">Pipeline</span>
             <Button
               size="sm"
-              className="h-8 px-3"
-              disabled={busyId === nextApproval.id}
-              onClick={() => void handleQuickDecision('approve', nextApproval.id)}
+              variant="ghost"
+              className="h-7 px-2 text-xs text-muted-foreground"
+              onClick={() => onNavigate('outreach')}
             >
-              Approve
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 px-3"
-              disabled={busyId === nextApproval.id}
-              onClick={() => void handleQuickDecision('reject', nextApproval.id)}
-            >
-              Reject
+              Customers <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </div>
-        </section>
-      )}
+          <FunnelBar
+            onSelectStage={() => onNavigate('outreach')}
+            stages={[
+              { id: 'all', label: 'Found', count: state.leads.length, accent: '#18181b' },
+              { id: 'email', label: 'Email', count: withEmailCount, accent: '#2563eb' },
+              { id: 'high_fit', label: 'Fit ≥70%', count: highFitCount, accent: '#059669' },
+              { id: 'drafted', label: 'Draft', count: draftedCount, accent: '#d97706' },
+              { id: 'sent', label: 'Sent', count: sentCount, accent: '#7c3aed' },
+            ]}
+          />
+        </div>
 
-      {/* Clean 4-Way Workspace Jump */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {shortcuts.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              className="coop-surface coop-surface-interactive group flex items-center justify-between rounded-xl px-4 py-3.5 text-left"
+        <div className="coop-surface rounded-xl p-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-xs font-medium">Active Decisions</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-muted-foreground"
+              onClick={() => onNavigate('rag')}
             >
-              <div className="flex items-center gap-3">
-                <Icon className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                <div>
-                  <p className="text-sm font-medium">{item.label}</p>
-                  <p className="text-xs text-muted-foreground">{item.meta}</p>
+              Graph <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </div>
+          <div className="space-y-1.5">
+            {(ops?.decisionTraces ?? []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">No decisions logged.</p>
+            ) : (
+              ops!.decisionTraces.slice(0, 3).map((d) => (
+                <div
+                  key={d.id}
+                  className="rounded border border-border/50 bg-background/60 px-2.5 py-2 text-xs"
+                >
+                  <p className="truncate font-medium">{d.title}</p>
+                  <p className="mt-0.5 truncate text-muted-foreground">{d.decision}</p>
                 </div>
-              </div>
-              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-            </button>
-          );
-        })}
+              ))
+            )}
+          </div>
+        </div>
       </section>
     </div>
   );
@@ -209,22 +285,22 @@ export function DashboardPanel({
 
 export function LoadingWorkbench() {
   return (
-    <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
+    <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
       <MagnifyingGlass className="h-5 w-5 animate-pulse text-muted-foreground" />
-      <p className="mt-3 text-sm text-muted-foreground">Loading workspace…</p>
+      <p className="mt-2 text-xs text-muted-foreground">Loading workspace…</p>
     </div>
   );
 }
 
 export function LockedPanel({ onActivate }: { onActivate: () => void }) {
   return (
-    <div className="mx-auto flex min-h-[320px] max-w-md flex-col items-center justify-center text-center">
-      <Key className="h-6 w-6 text-muted-foreground" />
-      <h2 className="mt-4 font-serif text-2xl font-semibold">Activate Co-Op</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Enter your license key to unlock your private local workspace.
+    <div className="mx-auto flex min-h-[280px] max-w-md flex-col items-center justify-center text-center">
+      <Key className="h-5 w-5 text-muted-foreground" />
+      <h2 className="mt-3 font-serif text-xl font-semibold">Activate Co-Op</h2>
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        Enter your license key to unlock your local workspace.
       </p>
-      <Button className="mt-6 h-9 px-5" onClick={onActivate}>
+      <Button size="sm" className="mt-4 h-8 px-4 text-xs" onClick={onActivate}>
         Activate
       </Button>
     </div>
