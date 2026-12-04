@@ -43,13 +43,16 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  if (isHostedDesktopRoute(pathname) && process.env.NODE_ENV === 'production') {
-    return new NextResponse(null, {
-      status: 404,
-      headers: {
-        'x-robots-tag': 'noindex, nofollow',
-      },
-    });
+  if (isHostedDesktopRoute(pathname)) {
+    if (process.env.NODE_ENV === 'production') {
+      return new NextResponse(null, {
+        status: 404,
+        headers: {
+          'x-robots-tag': 'noindex, nofollow',
+        },
+      });
+    }
+    return supabaseResponse;
   }
 
   if (!user && !isPublicRoute(pathname)) {

@@ -338,7 +338,10 @@ fn extract_pptx_text(bytes: &[u8]) -> Result<ExtractedDeckText, String> {
         let file = archive
             .by_index(index)
             .map_err(|error| format!("Failed to inspect PPTX deck: {error}"))?;
-        let name = file.name().replace('\\', "/");
+        let name = file
+            .name()
+            .map_err(|error| format!("Failed to inspect PPTX slide name: {error}"))?
+            .replace('\\', "/");
         if name.starts_with("ppt/slides/slide") && name.ends_with(".xml") {
             slide_names.push(name);
         }

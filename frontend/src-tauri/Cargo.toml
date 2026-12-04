@@ -29,9 +29,9 @@ uuid = { version = "1.23", features = ["v4", "serde"] }
 keyring = "3.6.3"
 aes-gcm = "0.10"
 base64 = "0.22"
-pdf-extract = "0.10"
+pdf-extract = "0.12"
 quick-xml = "0.39"
-zip = { version = "4.2", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 futures = "0.3.33"
 regex = "1.13.1"
