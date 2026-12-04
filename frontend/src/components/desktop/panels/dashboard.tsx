@@ -105,7 +105,7 @@ export function DashboardPanel({
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {providerDisplay(state.modelSettings)}
+                {providerDisplay(state.modelSettings.provider)}
               </span>
               {completion < 100 && (
                 <button
