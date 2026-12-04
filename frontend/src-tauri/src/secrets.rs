@@ -239,14 +239,28 @@ fn store_secret(
 }
 
 fn store_keyring_secret(install_id: &str, slot: SecretSlot, value: &str) -> Result<(), String> {
-    entry(install_id, slot)?
-        .set_password(value)
-        .map_err(|error| {
-            format!(
-                "Failed to store {} in OS credential storage: {error}",
-                slot.as_str()
-            )
-        })
+    let cred = entry(install_id, slot)?;
+    cred.set_password(value).map_err(|error| {
+        format!(
+            "Failed to store {} in OS credential storage: {error}",
+            slot.as_str()
+        )
+    })?;
+    // Verify the OS credential store actually persisted the value; if a mock or headless
+    // keyring silently drops it, return Err so store_secret falls back to encrypted secrets.json.
+    let read_back = cred.get_password().map_err(|error| {
+        format!(
+            "OS credential storage did not persist {}: {error}",
+            slot.as_str()
+        )
+    })?;
+    if read_back != value {
+        return Err(format!(
+            "OS credential storage read-back mismatch for {}",
+            slot.as_str()
+        ));
+    }
+    Ok(())
 }
 
 fn entry(install_id: &str, slot: SecretSlot) -> Result<Entry, String> {

@@ -41,8 +41,7 @@ pub fn load_or_create_state(app: &AppHandle) -> Result<DesktopState, String> {
             .map_err(|error| format!("Failed to read local state: {error}"))?
     };
 
-    let mut state = serde_json::from_str::<DesktopState>(&content)
-        .map_err(|error| format!("Local state is corrupt: {error}"))?;
+    let mut state = parse_state_json(&content)?;
     repair_state(&mut state);
     hydrate_activation_secret(app, &state.install_id, &mut state.activation);
     hydrate_model_secrets(app, &state.install_id, &mut state.model_settings);
@@ -51,6 +50,12 @@ pub fn load_or_create_state(app: &AppHandle) -> Result<DesktopState, String> {
         state.memories = memories;
     }
     Ok(state)
+}
+
+fn parse_state_json(raw: &str) -> Result<DesktopState, String> {
+    let cleaned = raw.trim_start_matches('\u{FEFF}');
+    serde_json::from_str::<DesktopState>(cleaned)
+        .map_err(|error| format!("Local state is corrupt: {error}"))
 }
 
 pub fn save_state(app: &AppHandle, state: &DesktopState) -> Result<(), String> {
@@ -296,5 +301,16 @@ mod tests {
 
         assert!(is_activation_usable(&active, now));
         assert!(!is_activation_usable(&expired, now));
+    }
+
+    #[test]
+    fn parse_state_json_strips_utf8_bom() {
+        let state = DesktopState::default();
+        let raw = format!(
+            "\u{FEFF}{}",
+            serde_json::to_string(&state).expect("serialize default state")
+        );
+        let parsed = parse_state_json(&raw).expect("BOM-prefixed state.json should parse");
+        assert_eq!(parsed.install_id, state.install_id);
     }
 }
