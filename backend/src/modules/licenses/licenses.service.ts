@@ -169,7 +169,7 @@ export class LicensesService {
       const now = new Date();
       await tx
         .update(schema.licenseActivations)
-        .set({ status: 'deactivated', deactivatedAt: now, updatedAt: now })
+        .set({ status: 'deactivated', deactivatedAt: now })
         .where(and(eq(schema.licenseActivations.licenseId, license.id), eq(schema.licenseActivations.status, 'active')));
 
       await tx
@@ -203,7 +203,7 @@ export class LicensesService {
       const now = new Date();
       await tx
         .update(schema.licenseActivations)
-        .set({ status: 'deactivated', deactivatedAt: now, updatedAt: now })
+        .set({ status: 'deactivated', deactivatedAt: now })
         .where(and(eq(schema.licenseActivations.licenseId, license.id), eq(schema.licenseActivations.status, 'active')));
 
       await tx

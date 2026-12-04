@@ -7,12 +7,12 @@ import {
   CurrencyDollar,
   GitBranch,
   Play,
+  Receipt,
   Trash,
   XCircle,
 } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   approveStagedProposal,
   getOpsOverview,
@@ -25,8 +25,10 @@ import {
   triggerSchedulerTick,
   type OpsOverview,
 } from '@/lib/desktop/runtime';
-import { DesktopPage, EmptyState, Field, PanelTitle, SegmentedTabs, TextArea } from '../shared';
+import { DesktopPage, EmptyState, Field, PanelTitle, TextArea } from '../shared';
 import { errorMessage } from '../utils';
+
+type OpsTab = 'approvals' | 'budget' | 'decisions' | 'heartbeats';
 
 export function OperationsPanel({
   refreshWorkspace,
@@ -37,7 +39,7 @@ export function OperationsPanel({
   setError: (value: string) => void;
   setMessage: (value: string) => void;
 }) {
-  const [tab, setTab] = useState<'approvals' | 'budget' | 'decisions' | 'heartbeats'>('approvals');
+  const [tab, setTab] = useState<OpsTab>('approvals');
   const [ops, setOps] = useState<OpsOverview | null>(null);
   const [busy, setBusy] = useState('');
 
@@ -131,20 +133,32 @@ export function OperationsPanel({
   }
 
   const pendingCount = ops?.proposals.filter((p) => p.status === 'pending').length ?? 0;
+  const tabs: { id: OpsTab; label: string }[] = [
+    { id: 'approvals', label: `Approvals (${pendingCount})` },
+    { id: 'budget', label: 'Spend & Caps' },
+    { id: 'decisions', label: 'Decision Traces' },
+    { id: 'heartbeats', label: 'Heartbeats & Receipts' },
+  ];
 
   return (
     <DesktopPage>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedTabs
-          value={tab}
-          onChange={(v) => setTab(v as typeof tab)}
-          items={[
-            { id: 'approvals', label: `Approvals (${pendingCount})` },
-            { id: 'budget', label: 'Spend & Caps' },
-            { id: 'decisions', label: 'Decision Traces' },
-            { id: 'heartbeats', label: 'Heartbeats & Receipts' },
-          ]}
-        />
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-muted/40 p-1">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                tab === item.id
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <Button
           size="sm"
           variant="outline"
@@ -154,7 +168,9 @@ export function OperationsPanel({
             try {
               const ran = await triggerSchedulerTick();
               await Promise.all([loadOps(), refreshWorkspace()]);
-              setMessage(ran > 0 ? `Executed ${ran} due scheduled job(s).` : 'No jobs due right now.');
+              setMessage(
+                ran > 0 ? `Executed ${ran} due scheduled job(s).` : 'No jobs due right now.'
+              );
             } catch (err) {
               setError(errorMessage(err, 'Heartbeat tick failed'));
             } finally {
@@ -171,13 +187,17 @@ export function OperationsPanel({
         <section className="space-y-3">
           <PanelTitle icon={CheckCircle} title="Morning Approval Queue" />
           {!ops || ops.proposals.length === 0 ? (
-            <EmptyState text="No staged actions yet. High-impact agent mutations land here for 1-click execution with immutable receipts." />
+            <EmptyState
+              icon={CheckCircle}
+              title="Queue is clear"
+              text="No staged actions yet. High-impact agent mutations land here for 1-click execution with immutable receipts."
+            />
           ) : (
             ops.proposals.map((item) => (
               <article key={item.id} className="rounded-lg border border-border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.title}</h3>
                       <Badge variant="outline">{item.toolName}</Badge>
                       <Badge variant={item.riskTier === 'high' ? 'destructive' : 'secondary'}>
@@ -225,13 +245,17 @@ export function OperationsPanel({
 
       {tab === 'budget' && ops && (
         <section className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <form onSubmit={handleSaveBudget} className="space-y-4 rounded-lg border border-border bg-card p-5">
+          <form
+            onSubmit={handleSaveBudget}
+            className="space-y-4 rounded-lg border border-border bg-card p-5"
+          >
             <PanelTitle icon={CurrencyDollar} title="Hard Budget Circuit-Breaker" />
             <div className="rounded-md bg-muted/50 p-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{ops.budgetStatus.monthKey} spend</span>
                 <span className="font-semibold">
-                  ${ops.budgetStatus.spentUsd.toFixed(4)} / ${ops.budgetStatus.monthlyCapUsd.toFixed(2)}
+                  ${ops.budgetStatus.spentUsd.toFixed(4)} / $
+                  {ops.budgetStatus.monthlyCapUsd.toFixed(2)}
                 </span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
@@ -241,33 +265,55 @@ export function OperationsPanel({
                 />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {ops.budgetStatus.totalTokens.toLocaleString()} tokens across {ops.budgetStatus.runCount} runs. Local Ollama runs always cost $0.
+                {ops.budgetStatus.totalTokens.toLocaleString()} tokens across{' '}
+                {ops.budgetStatus.runCount} runs. Local Ollama runs always cost $0.
               </p>
             </div>
-            <Field label="Monthly cloud cap (USD)">
-              <Input value={capUsd} onChange={(e) => setCapUsd(e.target.value)} type="number" step="0.5" min="0.5" />
-            </Field>
-            <Field label="Warning threshold (%)">
-              <Input value={warnPct} onChange={(e) => setWarnPct(e.target.value)} type="number" min="10" max="99" />
-            </Field>
+            <Field
+              label="Monthly cloud cap (USD)"
+              type="number"
+              value={capUsd}
+              onChange={setCapUsd}
+            />
+            <Field
+              label="Warning threshold (%)"
+              type="number"
+              value={warnPct}
+              onChange={setWarnPct}
+            />
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={hardStop} onChange={(e) => setHardStop(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={hardStop}
+                onChange={(e) => setHardStop(e.target.checked)}
+              />
               Hard-stop cloud calls at 100% cap
             </label>
-            <Button type="submit" disabled={busy === 'budget'}>Save budget policy</Button>
+            <Button type="submit" disabled={busy === 'budget'}>
+              Save budget policy
+            </Button>
           </form>
 
           <div className="space-y-3 rounded-lg border border-border bg-card p-5">
             <h3 className="font-medium">Recent Token Ledger</h3>
             {ops.recentUsage.length === 0 ? (
-              <EmptyState text="No model runs logged yet." />
+              <EmptyState
+                icon={CurrencyDollar}
+                title="No spend recorded"
+                text="Every cloud or local model call logs token usage and estimated USD cost here."
+              />
             ) : (
               <div className="space-y-2">
                 {ops.recentUsage.slice(0, 20).map((entry) => (
-                  <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/50 p-2.5 text-xs">
+                  <div
+                    key={entry.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/50 p-2.5 text-xs"
+                  >
                     <div>
                       <span className="font-medium">{entry.model}</span>{' '}
-                      <span className="text-muted-foreground">({entry.surface} · {entry.provider})</span>
+                      <span className="text-muted-foreground">
+                        ({entry.surface} · {entry.provider})
+                      </span>
                     </div>
                     <div className="flex items-center gap-3">
                       <span>{entry.totalTokens.toLocaleString()} tok</span>
@@ -283,26 +329,49 @@ export function OperationsPanel({
 
       {tab === 'decisions' && ops && (
         <section className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <form onSubmit={handleAddDecision} className="space-y-3 rounded-lg border border-border bg-card p-5">
+          <form
+            onSubmit={handleAddDecision}
+            className="space-y-3 rounded-lg border border-border bg-card p-5"
+          >
             <PanelTitle icon={GitBranch} title="Record Decision Trace" />
-            <Field label="Title">
-              <Input value={dTitle} onChange={(e) => setDTitle(e.target.value)} placeholder="e.g. Minimum enterprise contract floor" required />
-            </Field>
-            <Field label="Decision">
-              <TextArea value={dDecision} onChange={(e) => setDDecision(e.target.value)} placeholder="What was decided?" rows={2} required />
-            </Field>
-            <Field label="Rationale (the why)">
-              <TextArea value={dRationale} onChange={(e) => setDRationale(e.target.value)} placeholder="Why this over alternatives?" rows={2} />
-            </Field>
-            <Field label="Constraints / guardrails">
-              <Input value={dConstraints} onChange={(e) => setDConstraints(e.target.value)} placeholder="Non-negotiables for agents to respect" />
-            </Field>
-            <Button type="submit" disabled={busy === 'decision'}>Save to Company Brain</Button>
+            <Field
+              label="Title"
+              value={dTitle}
+              onChange={setDTitle}
+              placeholder="e.g. Minimum enterprise contract floor"
+            />
+            <TextArea
+              label="Decision"
+              value={dDecision}
+              onChange={setDDecision}
+              placeholder="What was decided?"
+              minHeight="min-h-20"
+            />
+            <TextArea
+              label="Rationale (the why)"
+              value={dRationale}
+              onChange={setDRationale}
+              placeholder="Why this over alternatives?"
+              minHeight="min-h-20"
+            />
+            <Field
+              label="Constraints / guardrails"
+              value={dConstraints}
+              onChange={setDConstraints}
+              placeholder="Non-negotiables for agents to respect"
+            />
+            <Button type="submit" disabled={busy === 'decision' || !dTitle.trim() || !dDecision.trim()}>
+              Save to Company Brain
+            </Button>
           </form>
 
           <div className="space-y-3">
             {ops.decisionTraces.length === 0 ? (
-              <EmptyState text="No decision traces recorded yet. Every decision logged here automatically steers Ask and Plans." />
+              <EmptyState
+                icon={GitBranch}
+                title="No decision traces yet"
+                text="Every decision logged here automatically steers Ask and Plans with the why and constraints."
+              />
             ) : (
               ops.decisionTraces.map((trace) => (
                 <article key={trace.id} className="rounded-lg border border-border bg-card p-4">
@@ -310,8 +379,14 @@ export function OperationsPanel({
                     <div>
                       <h3 className="font-medium">{trace.title}</h3>
                       <p className="mt-1 text-sm">{trace.decision}</p>
-                      {trace.rationale && <p className="mt-1 text-xs text-muted-foreground">Why: {trace.rationale}</p>}
-                      {trace.constraints && <p className="mt-1 text-xs text-muted-foreground">Constraints: {trace.constraints}</p>}
+                      {trace.rationale && (
+                        <p className="mt-1 text-xs text-muted-foreground">Why: {trace.rationale}</p>
+                      )}
+                      {trace.constraints && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Constraints: {trace.constraints}
+                        </p>
+                      )}
                     </div>
                     <Button
                       size="icon"
@@ -338,7 +413,11 @@ export function OperationsPanel({
           <div className="space-y-3 rounded-lg border border-border bg-card p-5">
             <PanelTitle icon={ClockCountdown} title="Scheduled Heartbeats & DLQ" />
             {ops.scheduledJobs.length === 0 ? (
-              <EmptyState text="No scheduled background jobs yet. Create a daily or weekly Watchlist alert in Money to schedule one." />
+              <EmptyState
+                icon={ClockCountdown}
+                title="No scheduled jobs"
+                text="Create a daily or weekly Watchlist alert in Money to schedule automated runs."
+              />
             ) : (
               ops.scheduledJobs.map((job) => (
                 <div key={job.id} className="rounded border border-border/50 p-3 text-sm">
@@ -381,13 +460,19 @@ export function OperationsPanel({
           <div className="space-y-3 rounded-lg border border-border bg-card p-5">
             <h3 className="font-medium">Immutable Execution Receipts</h3>
             {ops.receipts.length === 0 ? (
-              <EmptyState text="No execution receipts yet." />
+              <EmptyState
+                icon={Receipt}
+                title="No receipts yet"
+                text="Approved proposals, workflows, and scheduled heartbeats log immutable audit receipts here."
+              />
             ) : (
               ops.receipts.slice(0, 25).map((receipt) => (
                 <div key={receipt.id} className="rounded border border-border/50 p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{receipt.toolName}</span>
-                    <Badge variant="outline">{receipt.actor} · {receipt.status}</Badge>
+                    <Badge variant="outline">
+                      {receipt.actor} · {receipt.status}
+                    </Badge>
                   </div>
                   <p className="mt-1 text-muted-foreground">{receipt.outputSummary}</p>
                 </div>
