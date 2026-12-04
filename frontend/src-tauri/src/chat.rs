@@ -341,9 +341,10 @@ pub async fn run_agent_chat(
         )
     } else {
         format!(
-            "{}\n\n{}",
+            "{}\n\n{}\n\n{}",
             agent_prompt(&request.agent_type, question_type),
-            guardrail_policy_prompt(&request.agent_type, web_required, source_context_attached)
+            guardrail_policy_prompt(&request.agent_type, web_required, source_context_attached),
+            crate::agent_runtime::planner::tool_staging_instructions()
         )
     };
     emit_chat_progress(
@@ -436,6 +437,10 @@ pub async fn run_agent_chat(
         .await?;
         answer = append_review_section(answer, "Review notes", review);
     }
+
+    let (cleaned_answer, _staged_count) =
+        crate::agent_runtime::planner::stage_proposals_from_output(&app, &session_id, &answer);
+    answer = cleaned_answer;
 
     validate_model_output(&answer, web_required, source_context_attached, web_required && !source_context_attached)?;
     emit_chat_progress(

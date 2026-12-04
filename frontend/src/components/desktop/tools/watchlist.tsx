@@ -1,8 +1,8 @@
 'use client';
 
-import { Bell } from '@phosphor-icons/react';
+import { Bell, Trash } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
-import { runAlertNow, saveAlert, type DesktopState } from '@/lib/desktop/runtime';
+import { deleteAlert, runAlertNow, saveAlert, type DesktopState } from '@/lib/desktop/runtime';
 import { EmptyState, Field, PanelTitle, SelectField, TextArea } from '../shared';
 import { MarkdownOutput } from '../markdown';
 import type { RunWithState, WatchlistSurfaceProps } from './types';
@@ -70,16 +70,33 @@ export function AlertList({
                 <h3 className="font-medium">{alert.name}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{alert.query}</p>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busyAction === 'alert-run'}
-                onClick={() =>
-                  void runWithState('alert-run', () => runAlertNow(alert.id), 'Alert refreshed.')
-                }
-              >
-                Run
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busyAction === 'alert-run'}
+                  onClick={() =>
+                    void runWithState('alert-run', () => runAlertNow(alert.id), 'Alert refreshed.')
+                  }
+                >
+                  Run
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Delete alert"
+                  disabled={busyAction === 'alert-delete'}
+                  onClick={() =>
+                    void runWithState(
+                      'alert-delete',
+                      () => deleteAlert(alert.id),
+                      'Alert deleted.'
+                    )
+                  }
+                >
+                  <Trash className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
             {alert.lastResult && (
               <MarkdownOutput

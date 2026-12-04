@@ -198,7 +198,9 @@ export function RagPanel({
             className="mt-5 flex gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              void searchKnowledge({ query, limit: 6 }).then(setResults);
+              void searchKnowledge({ query, limit: 6 })
+                .then(setResults)
+                .catch(() => setResults([]));
             }}
           >
             <Input

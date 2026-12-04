@@ -6,6 +6,7 @@ import { DATABASE_CONNECTION } from '@/database/database.module';
 import * as schema from '@/database/schema';
 import { ActivateLicenseDto, ActivationResponseDto, CreateLicenseDto, CreatedLicenseDto, DeactivateLicenseDto, HeartbeatLicenseDto, LicenseEntitlementDto, LicenseSummaryDto } from './dto';
 import { canonicalLicenseKey, generateActivationToken, generateLicenseKey, hashSecret, isValidLicenseKey, licensePrefix, timingSafeEqualString } from './license-crypto';
+import { signEntitlement } from './entitlement-signer';
 
 const DEFAULT_LICENSE_PEPPER = 'co-op-development-license-pepper';
 
@@ -13,6 +14,7 @@ const DEFAULT_LICENSE_PEPPER = 'co-op-development-license-pepper';
 export class LicensesService {
   private readonly pepper: string;
   private readonly offlineGraceDays: number;
+  private readonly entitlementPrivateKeyPem?: string;
 
   constructor(
     @Inject(DATABASE_CONNECTION)
@@ -21,6 +23,7 @@ export class LicensesService {
   ) {
     this.pepper = this.configService.get<string>('LICENSE_KEY_PEPPER') ?? DEFAULT_LICENSE_PEPPER;
     this.offlineGraceDays = this.configService.get<number>('LICENSE_OFFLINE_GRACE_DAYS', 14);
+    this.entitlementPrivateKeyPem = this.configService.get<string>('LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM');
   }
 
   async createLicense(dto: CreateLicenseDto): Promise<CreatedLicenseDto> {
@@ -465,7 +468,7 @@ export class LicensesService {
   }
 
   private toEntitlement(license: schema.License, activation?: schema.LicenseActivation): LicenseEntitlementDto {
-    return {
+    const entitlement: LicenseEntitlementDto = {
       licenseId: license.id,
       activationId: activation?.id,
       customerEmail: license.customerEmail,
@@ -477,6 +480,11 @@ export class LicensesService {
       features: this.featuresForPlan(license.plan),
       offlineGraceEndsAt: this.daysFromNow(this.offlineGraceDays),
     };
+    const signature = signEntitlement(entitlement, this.entitlementPrivateKeyPem);
+    if (signature) {
+      entitlement.entitlementSignature = signature;
+    }
+    return entitlement;
   }
 
   private featuresForPlan(plan: string): string[] {

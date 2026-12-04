@@ -9,6 +9,7 @@ export interface LicenseEntitlementDto {
   expiresAt: Date | null;
   features: string[];
   offlineGraceEndsAt: Date;
+  entitlementSignature?: string;
 }
 
 export interface CreatedLicenseDto {

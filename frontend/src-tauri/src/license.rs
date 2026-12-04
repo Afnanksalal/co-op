@@ -200,8 +200,28 @@ pub async fn heartbeat_license(app: AppHandle) -> Result<DesktopStateResponse, S
 }
 
 #[tauri::command]
-pub fn clear_activation(app: AppHandle) -> Result<DesktopStateResponse, String> {
+pub async fn clear_activation(app: AppHandle) -> Result<DesktopStateResponse, String> {
     let mut state = load_or_create_state(&app)?;
+    if let Some(activation) = state.activation.as_ref() {
+        if !activation.activation_token.trim().is_empty()
+            && !activation.machine_fingerprint.trim().is_empty()
+        {
+            if let Ok(cloud_base_url) = pinned_cloud_base_url() {
+                let payload = serde_json::json!({
+                    "activationToken": activation.activation_token,
+                    "machineFingerprint": activation.machine_fingerprint,
+                });
+                // Best-effort cloud deactivation so device slots are freed when online.
+                if let Ok(client) = http_client() {
+                    let _ = client
+                        .post(format!("{cloud_base_url}/api/v1/licenses/deactivate"))
+                        .json(&payload)
+                        .send()
+                        .await;
+                }
+            }
+        }
+    }
     delete_activation_token(&app, &state.install_id);
     state.activation = None;
     save_state(&app, &state)?;

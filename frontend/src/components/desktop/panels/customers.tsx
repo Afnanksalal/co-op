@@ -1,17 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { EnvelopeSimple, PencilSimple, Sparkle, UsersThree } from '@phosphor-icons/react';
+import { EnvelopeSimple, PencilSimple, Sparkle, Trash, UsersThree } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   createCampaign,
   createLead,
+  deleteLead,
   discoverLeads,
   generateCampaignEmails,
   sendCampaignEmails,
   sendSingleCampaignEmail,
   updateCampaignEmail,
+  updateLead,
   type Campaign,
   type CampaignEmail,
   type DesktopState,
@@ -66,6 +69,36 @@ export function OutreachPanel({
     { id: 'campaigns', label: `Outreach plans (${state.campaigns.length})` },
     { id: 'emails', label: `Email drafts (${state.campaignEmails.length})` },
   ];
+
+  const [editingLeadId, setEditingLeadId] = useState<string | null>(null);
+  const [editingLeadEmail, setEditingLeadEmail] = useState('');
+
+  async function saveLeadEmail(item: Lead) {
+    const ok = await runWithState(
+      'lead-update',
+      () =>
+        updateLead(item.id, {
+          leadType: item.leadType,
+          name: item.name,
+          companyName: item.companyName,
+          email: editingLeadEmail.trim(),
+          website: item.website,
+          profileUrl: item.profileUrl,
+          platform: item.platform,
+          niche: item.niche,
+          location: item.location,
+          description: item.description,
+          leadScore: item.leadScore,
+          status: item.status,
+          source: item.source,
+        }),
+      'Prospect email updated.'
+    );
+    if (ok) {
+      setEditingLeadId(null);
+      setEditingLeadEmail('');
+    }
+  }
 
   return (
     <DesktopPage>
@@ -207,7 +240,35 @@ export function OutreachPanel({
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
-                      <Badge variant="outline">{item.status}</Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline">{item.status}</Badge>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Edit prospect email"
+                          onClick={() => {
+                            setEditingLeadId(editingLeadId === item.id ? null : item.id);
+                            setEditingLeadEmail(item.email);
+                          }}
+                        >
+                          <PencilSimple className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Delete prospect"
+                          disabled={busyAction === 'lead-delete'}
+                          onClick={() =>
+                            void runWithState(
+                              'lead-delete',
+                              () => deleteLead(item.id),
+                              'Prospect deleted.'
+                            )
+                          }
+                        >
+                          <Trash className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                       {item.email.trim() ? (
                         <Badge variant={item.leadScore >= 70 ? 'success' : 'secondary'}>
                           {item.leadScore === 0 ? 'Unscored' : `${item.leadScore}% fit`}
@@ -217,6 +278,23 @@ export function OutreachPanel({
                       )}
                     </div>
                   </div>
+                  {editingLeadId === item.id && (
+                    <div className="mt-3 flex gap-2 border-t border-border/50 pt-3">
+                      <Input
+                        value={editingLeadEmail}
+                        onChange={(e) => setEditingLeadEmail(e.target.value)}
+                        placeholder="name@company.com"
+                        type="email"
+                      />
+                      <Button
+                        size="sm"
+                        disabled={busyAction === 'lead-update'}
+                        onClick={() => void saveLeadEmail(item)}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  )}
                 </article>
               ))}
               {state.leads.length === 0 && (

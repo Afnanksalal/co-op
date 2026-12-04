@@ -1,10 +1,10 @@
 'use client';
 
-import { BookBookmark, ChartLine } from '@phosphor-icons/react';
+import { BookBookmark, ChartLine, Trash } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { analyzePitchDeck } from '@/lib/desktop/runtime';
+import { analyzePitchDeck, deletePitchDeck } from '@/lib/desktop/runtime';
 import { EmptyState, Field, PanelTitle, TextArea } from '../shared';
 import { MarkdownOutput } from '../markdown';
 import type { PitchSurfaceProps } from './types';
@@ -95,7 +95,23 @@ export function PitchReviewSurface({
           <article key={deck.id} className="rounded-lg border border-border/50 bg-background p-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-medium">{deck.title}</h3>
-              <Badge variant={deck.score >= 75 ? 'success' : 'warning'}>{deck.score}/100</Badge>
+              <div className="flex items-center gap-1.5">
+                <Badge variant={deck.score >= 75 ? 'success' : 'warning'}>{deck.score}/100</Badge>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Delete pitch review"
+                  onClick={() =>
+                    void runWithState(
+                      'pitch-delete',
+                      () => deletePitchDeck(deck.id),
+                      'Pitch review deleted.'
+                    )
+                  }
+                >
+                  <Trash className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
               {deck.sourceFileName && (

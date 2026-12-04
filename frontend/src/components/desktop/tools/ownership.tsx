@@ -1,9 +1,9 @@
 'use client';
 
-import { UsersThree } from '@phosphor-icons/react';
+import { Trash, UsersThree } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { saveCapTable } from '@/lib/desktop/runtime';
+import { deleteCapTable, saveCapTable } from '@/lib/desktop/runtime';
 import { EmptyState, Field, PanelTitle, Rows, TextArea } from '../shared';
 import type { OwnershipSurfaceProps } from './types';
 
@@ -78,7 +78,23 @@ export function OwnershipSurface({
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-medium">{scenario.name}</h3>
-              <Badge variant="secondary">${scenario.postMoneyValuation.toLocaleString()}</Badge>
+              <div className="flex items-center gap-1.5">
+                <Badge variant="secondary">${scenario.postMoneyValuation.toLocaleString()}</Badge>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Delete scenario"
+                  onClick={() =>
+                    void runWithState(
+                      'captable-delete',
+                      () => deleteCapTable(scenario.id),
+                      'Scenario deleted.'
+                    )
+                  }
+                >
+                  <Trash className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
             <Rows
               rows={[

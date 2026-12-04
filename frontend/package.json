@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
     "clean": "node -e \"const fs=require('fs'); for (const p of ['.next','out']) fs.rmSync(p,{recursive:true,force:true});\"",
     "vercel-build": "next build",
     "build:tauri": "node scripts/build-tauri.js",
