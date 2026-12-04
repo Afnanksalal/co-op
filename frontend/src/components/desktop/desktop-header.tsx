@@ -68,31 +68,29 @@ export function DesktopHeader({
         />
       </header>
 
-      <header className="z-30 hidden min-h-16 shrink-0 items-center justify-between gap-4 border-b border-border/40 bg-background/90 px-4 py-3 backdrop-blur md:flex md:px-8">
-        <div className="min-w-0">
-          <h1 className="truncate font-serif text-xl font-semibold tracking-normal sm:text-2xl">
-            {title}
-          </h1>
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-        </div>
+      <header className="z-30 hidden h-14 shrink-0 items-center justify-between gap-4 border-b border-border/40 bg-background/95 px-6 backdrop-blur md:flex md:px-8">
+        <h1 className="truncate font-serif text-lg font-semibold tracking-normal">
+          {title}
+        </h1>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={onOpenCommand}
-            className="hidden items-center gap-2 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground sm:inline-flex"
+            className="h-8 gap-2 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <MagnifyingGlass className="h-3.5 w-3.5" />
-            <span>Jump or run…</span>
-            <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">
-              ⌘K
-            </kbd>
-          </button>
-          <Button size="sm" variant="outline" onClick={onOpenCopilot} className="gap-1.5">
+            <span>Search</span>
+            <kbd className="rounded border border-border/70 px-1 font-mono text-[10px]">⌘K</kbd>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onOpenCopilot}
+            className="h-8 gap-1.5 px-3 text-xs"
+          >
             <TerminalWindow className="h-3.5 w-3.5" />
-            <span>Copilot</span>
-            <kbd className="hidden rounded border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground lg:inline">
-              ⌘J
-            </kbd>
+            <span>Ask</span>
           </Button>
           <AccountMenuButton
             state={state}

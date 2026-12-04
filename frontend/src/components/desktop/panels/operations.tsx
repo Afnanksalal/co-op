@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import {
   CheckCircle,
   ClockCountdown,
-  CurrencyDollar,
   GitBranch,
   Play,
+  Plus,
   Receipt,
+  Sliders,
   Trash,
-  XCircle,
+  X,
 } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ import {
   triggerSchedulerTick,
   type OpsOverview,
 } from '@/lib/desktop/runtime';
-import { DesktopPage, EmptyState, Field, PanelTitle, TextArea } from '../shared';
+import { DesktopPage, EmptyState, Field, TextArea } from '../shared';
 import { errorMessage } from '../utils';
 import { DonutChart } from '../viz/donut-chart';
 import { Sparkline } from '../viz/sparkline';
@@ -44,6 +45,8 @@ export function OperationsPanel({
   const [tab, setTab] = useState<OpsTab>('approvals');
   const [ops, setOps] = useState<OpsOverview | null>(null);
   const [busy, setBusy] = useState('');
+  const [showBudgetForm, setShowBudgetForm] = useState(false);
+  const [showDecisionForm, setShowDecisionForm] = useState(false);
 
   const [capUsd, setCapUsd] = useState('25');
   const [warnPct, setWarnPct] = useState('80');
@@ -62,7 +65,7 @@ export function OperationsPanel({
       setWarnPct(String(data.budgetStatus.warnThresholdPct));
       setHardStop(data.budgetStatus.hardStopEnabled);
     } catch (err) {
-      setError(errorMessage(err, 'Failed to load operations overview'));
+      setError(errorMessage(err, 'Failed to load operations'));
     }
   }
 
@@ -76,14 +79,14 @@ export function OperationsPanel({
     try {
       if (action === 'approve') {
         await approveStagedProposal(id);
-        setMessage('Proposal executed and receipt logged.');
+        setMessage('Executed.');
       } else {
         await rejectStagedProposal(id);
-        setMessage('Proposal rejected.');
+        setMessage('Rejected.');
       }
       await Promise.all([loadOps(), refreshWorkspace()]);
     } catch (err) {
-      setError(errorMessage(err, `Failed to ${action} proposal`));
+      setError(errorMessage(err, `Failed to ${action}`));
     } finally {
       setBusy('');
     }
@@ -100,9 +103,10 @@ export function OperationsPanel({
         hardStopEnabled: hardStop,
       });
       await loadOps();
-      setMessage('Spend cap policy updated.');
+      setShowBudgetForm(false);
+      setMessage('Saved.');
     } catch (err) {
-      setError(errorMessage(err, 'Failed to save budget cap'));
+      setError(errorMessage(err, 'Failed to save cap'));
     } finally {
       setBusy('');
     }
@@ -125,10 +129,11 @@ export function OperationsPanel({
       setDDecision('');
       setDRationale('');
       setDConstraints('');
+      setShowDecisionForm(false);
       await loadOps();
-      setMessage('Decision trace recorded into Company Brain.');
+      setMessage('Saved.');
     } catch (err) {
-      setError(errorMessage(err, 'Failed to save decision trace'));
+      setError(errorMessage(err, 'Failed to save decision'));
     } finally {
       setBusy('');
     }
@@ -136,336 +141,293 @@ export function OperationsPanel({
 
   const pendingCount = ops?.proposals.filter((p) => p.status === 'pending').length ?? 0;
   const tabs: { id: OpsTab; label: string }[] = [
-    { id: 'approvals', label: `Approvals (${pendingCount})` },
-    { id: 'budget', label: 'Spend & Caps' },
-    { id: 'decisions', label: 'Decision Traces' },
-    { id: 'heartbeats', label: 'Heartbeats & Receipts' },
+    { id: 'approvals', label: pendingCount > 0 ? `Queue (${pendingCount})` : 'Queue' },
+    { id: 'budget', label: 'Budget' },
+    { id: 'decisions', label: 'Decisions' },
+    { id: 'heartbeats', label: 'Jobs' },
   ];
 
   return (
     <DesktopPage>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-muted/40 p-1">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab === item.id
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+      <div className="mx-auto w-full max-w-4xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex gap-1 rounded-lg border border-border/70 bg-muted/40 p-1">
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${
+                  tab === item.id
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {tab === 'budget' && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 px-3 text-xs"
+                onClick={() => setShowBudgetForm((v) => !v)}
+              >
+                {showBudgetForm ? <X className="h-3.5 w-3.5" /> : <Sliders className="h-3.5 w-3.5" />}
+                {showBudgetForm ? 'Close' : 'Edit cap'}
+              </Button>
+            )}
+            {tab === 'decisions' && (
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs"
+                onClick={() => setShowDecisionForm((v) => !v)}
+              >
+                {showDecisionForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {showDecisionForm ? 'Close' : 'New'}
+              </Button>
+            )}
+            {tab === 'heartbeats' && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 px-3 text-xs"
+                disabled={busy === 'tick'}
+                onClick={async () => {
+                  setBusy('tick');
+                  try {
+                    const ran = await triggerSchedulerTick();
+                    await Promise.all([loadOps(), refreshWorkspace()]);
+                    setMessage(ran > 0 ? `Ran ${ran} job(s).` : 'Nothing due.');
+                  } catch (err) {
+                    setError(errorMessage(err, 'Run failed'));
+                  } finally {
+                    setBusy('');
+                  }
+                }}
+              >
+                <Play className="h-3.5 w-3.5" />
+                Run
+              </Button>
+            )}
+          </div>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy === 'tick'}
-          onClick={async () => {
-            setBusy('tick');
-            try {
-              const ran = await triggerSchedulerTick();
-              await Promise.all([loadOps(), refreshWorkspace()]);
-              setMessage(
-                ran > 0 ? `Executed ${ran} due scheduled job(s).` : 'No jobs due right now.'
-              );
-            } catch (err) {
-              setError(errorMessage(err, 'Heartbeat tick failed'));
-            } finally {
-              setBusy('');
-            }
-          }}
-        >
-          <Play className="mr-1.5 h-3.5 w-3.5" />
-          Run due jobs
-        </Button>
-      </div>
 
-      {tab === 'approvals' && (
-        <section className="space-y-3">
-          <PanelTitle icon={CheckCircle} title="Morning Approval Queue" />
-          {!ops || ops.proposals.length === 0 ? (
-            <EmptyState
-              icon={CheckCircle}
-              title="Queue is clear"
-              text="No staged actions yet. High-impact agent mutations land here for 1-click execution with immutable receipts."
-            />
-          ) : (
-            ops.proposals.map((item) => (
-              <article key={item.id} className="rounded-lg border border-border bg-card p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-medium">{item.title}</h3>
-                      <Badge variant="outline">{item.toolName}</Badge>
-                      <Badge variant={item.riskTier === 'high' ? 'destructive' : 'secondary'}>
-                        {item.riskTier} risk
-                      </Badge>
-                      <Badge variant="outline">{item.status}</Badge>
+        {tab === 'approvals' && (
+          <section className="space-y-3">
+            {!ops || ops.proposals.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle}
+                title="Queue is clear"
+                text="Proposed actions from Ask or Copilot appear here for 1-click approval."
+              />
+            ) : (
+              ops.proposals.map((item) => (
+                <article key={item.id} className="coop-surface rounded-xl p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="truncate font-medium">{item.title}</h3>
+                        <Badge variant="outline">{item.status}</Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">{item.summary}</p>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.summary}</p>
+                    {(item.status === 'pending' || item.status === 'failed') && (
+                      <div className="flex shrink-0 gap-2">
+                        <Button
+                          size="sm"
+                          className="h-8 px-3 text-xs"
+                          disabled={Boolean(busy)}
+                          onClick={() => void handleProposal('approve', item.id)}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-3 text-xs"
+                          disabled={Boolean(busy)}
+                          onClick={() => void handleProposal('reject', item.id)}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  {(item.status === 'pending' || item.status === 'failed') && (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        disabled={Boolean(busy)}
-                        onClick={() => void handleProposal('approve', item.id)}
-                      >
-                        <CheckCircle className="mr-1.5 h-4 w-4" />
-                        Approve & Execute
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={Boolean(busy)}
-                        onClick={() => void handleProposal('reject', item.id)}
-                      >
-                        <XCircle className="mr-1.5 h-4 w-4" />
-                        Reject
-                      </Button>
-                    </div>
+                  {item.diffPreview && (
+                    <pre className="mt-3 overflow-x-auto rounded-lg bg-muted/50 p-3 font-mono text-xs">
+                      {item.diffPreview}
+                    </pre>
                   )}
-                </div>
-                {item.diffPreview && (
-                  <pre className="mt-3 overflow-x-auto rounded bg-muted/60 p-3 text-xs">
-                    {item.diffPreview}
-                  </pre>
-                )}
-                {item.executionError && (
-                  <p className="mt-2 text-xs text-destructive">{item.executionError}</p>
-                )}
-              </article>
-            ))
-          )}
-        </section>
-      )}
+                  {item.executionError && (
+                    <p className="mt-2 text-xs text-destructive">{item.executionError}</p>
+                  )}
+                </article>
+              ))
+            )}
+          </section>
+        )}
 
-      {tab === 'budget' && ops && (
-        <section className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <form
-            onSubmit={handleSaveBudget}
-            className="space-y-4 rounded-lg border border-border bg-card p-5"
-          >
-            <PanelTitle icon={CurrencyDollar} title="Hard Budget Circuit-Breaker" />
-            <div className="rounded-md bg-muted/50 p-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{ops.budgetStatus.monthKey} spend</span>
-                <span className="font-semibold">
-                  ${ops.budgetStatus.spentUsd.toFixed(4)} / $
-                  {ops.budgetStatus.monthlyCapUsd.toFixed(2)}
+        {tab === 'budget' && ops && (
+          <section className="space-y-4">
+            <div className="coop-surface rounded-xl p-5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs text-muted-foreground">{ops.budgetStatus.monthKey}</span>
+                <span className="font-mono text-lg font-semibold tabular-nums">
+                  ${ops.budgetStatus.spentUsd.toFixed(4)}{' '}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    / ${ops.budgetStatus.monthlyCapUsd.toFixed(2)}
+                  </span>
                 </span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
-                  className={`h-full ${ops.budgetStatus.hardStopped ? 'bg-destructive' : ops.budgetStatus.warningTriggered ? 'bg-amber-500' : 'bg-primary'}`}
+                  className={`h-full ${ops.budgetStatus.hardStopped ? 'bg-destructive' : 'bg-foreground'}`}
                   style={{ width: `${Math.min(100, ops.budgetStatus.utilizationPct)}%` }}
                 />
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {ops.budgetStatus.totalTokens.toLocaleString()} tokens across{' '}
-                {ops.budgetStatus.runCount} runs. Local Ollama runs always cost $0.
-              </p>
+              <div className="mt-5">
+                <Sparkline
+                  data={[...ops.recentUsage]
+                    .reverse()
+                    .map((u, idx) => ({
+                      label: `#${idx + 1} · ${u.surface}`,
+                      value: u.totalTokens,
+                      detail: `$${u.estimatedCostUsd.toFixed(5)}`,
+                    }))}
+                  formatValue={(v) => `${Math.round(v).toLocaleString()} tok`}
+                  emptyText="No cloud spend yet (Ollama runs free)."
+                  height={120}
+                />
+              </div>
             </div>
-            <Field
-              label="Monthly cloud cap (USD)"
-              type="number"
-              value={capUsd}
-              onChange={setCapUsd}
-            />
-            <Field
-              label="Warning threshold (%)"
-              type="number"
-              value={warnPct}
-              onChange={setWarnPct}
-            />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={hardStop}
-                onChange={(e) => setHardStop(e.target.checked)}
-              />
-              Hard-stop cloud calls at 100% cap
-            </label>
-            <Button type="submit" disabled={busy === 'budget'}>
-              Save budget policy
-            </Button>
-          </form>
 
-          <div className="space-y-4 rounded-lg border border-border bg-card p-5">
-            <h3 className="font-medium">Spend & Token Telemetry</h3>
-            <Sparkline
-              data={[...ops.recentUsage]
-                .reverse()
-                .map((u, idx) => ({
-                  label: `#${idx + 1} · ${u.surface}`,
-                  value: u.totalTokens,
-                  detail: `$${u.estimatedCostUsd.toFixed(5)}`,
-                }))}
-              formatValue={(v) => `${Math.round(v).toLocaleString()} tok`}
-              emptyText="Run Ask or Plans to plot live token telemetry."
-              height={130}
-            />
-            {ops.recentUsage.length > 0 && (
-              <DonutChart
-                centerLabel="Total Runs"
-                centerValue={String(ops.recentUsage.length)}
-                slices={Object.entries(
-                  ops.recentUsage.reduce<Record<string, number>>((acc, item) => {
-                    acc[item.surface] = (acc[item.surface] ?? 0) + item.totalTokens;
-                    return acc;
-                  }, {})
-                ).map(([surface, tokens], idx) => ({
-                  label: surface,
-                  value: tokens,
-                  color: ['#18181b', '#2563eb', '#059669', '#d97706', '#7c3aed'][idx % 5],
-                  detail: `${tokens.toLocaleString()} tok`,
-                }))}
-              />
+            {showBudgetForm && (
+              <form onSubmit={handleSaveBudget} className="coop-surface space-y-4 rounded-xl p-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Monthly cap (USD)" type="number" value={capUsd} onChange={setCapUsd} />
+                  <Field label="Warning (%)" type="number" value={warnPct} onChange={setWarnPct} />
+                </div>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={hardStop}
+                    onChange={(e) => setHardStop(e.target.checked)}
+                  />
+                  Stop cloud calls at 100% cap
+                </label>
+                <Button type="submit" size="sm" className="h-8 px-4 text-xs" disabled={busy === 'budget'}>
+                  Save
+                </Button>
+              </form>
             )}
-            {ops.recentUsage.length === 0 ? (
-              <EmptyState
-                icon={CurrencyDollar}
-                title="No spend recorded"
-                text="Every cloud or local model call logs token usage and estimated USD cost here."
-              />
-            ) : (
-              <div className="space-y-2">
-                {ops.recentUsage.slice(0, 20).map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/50 p-2.5 text-xs"
-                  >
-                    <div>
-                      <span className="font-medium">{entry.model}</span>{' '}
-                      <span className="text-muted-foreground">
-                        ({entry.surface} · {entry.provider})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span>{entry.totalTokens.toLocaleString()} tok</span>
-                      <Badge variant="outline">${entry.estimatedCostUsd.toFixed(5)}</Badge>
-                    </div>
-                  </div>
-                ))}
+
+            {ops.recentUsage.length > 0 && (
+              <div className="coop-surface rounded-xl p-5">
+                <DonutChart
+                  centerLabel="Runs"
+                  centerValue={String(ops.recentUsage.length)}
+                  slices={Object.entries(
+                    ops.recentUsage.reduce<Record<string, number>>((acc, item) => {
+                      acc[item.surface] = (acc[item.surface] ?? 0) + item.totalTokens;
+                      return acc;
+                    }, {})
+                  ).map(([surface, tokens], idx) => ({
+                    label: surface,
+                    value: tokens,
+                    color: ['#18181b', '#2563eb', '#059669', '#d97706', '#7c3aed'][idx % 5],
+                    detail: `${tokens.toLocaleString()} tok`,
+                  }))}
+                />
               </div>
             )}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
 
-      {tab === 'decisions' && ops && (
-        <section className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <form
-            onSubmit={handleAddDecision}
-            className="space-y-3 rounded-lg border border-border bg-card p-5"
-          >
-            <PanelTitle icon={GitBranch} title="Record Decision Trace" />
-            <Field
-              label="Title"
-              value={dTitle}
-              onChange={setDTitle}
-              placeholder="e.g. Minimum enterprise contract floor"
-            />
-            <TextArea
-              label="Decision"
-              value={dDecision}
-              onChange={setDDecision}
-              placeholder="What was decided?"
-              minHeight="min-h-20"
-            />
-            <TextArea
-              label="Rationale (the why)"
-              value={dRationale}
-              onChange={setDRationale}
-              placeholder="Why this over alternatives?"
-              minHeight="min-h-20"
-            />
-            <Field
-              label="Constraints / guardrails"
-              value={dConstraints}
-              onChange={setDConstraints}
-              placeholder="Non-negotiables for agents to respect"
-            />
-            <Button type="submit" disabled={busy === 'decision' || !dTitle.trim() || !dDecision.trim()}>
-              Save to Company Brain
-            </Button>
-          </form>
+        {tab === 'decisions' && ops && (
+          <section className="space-y-4">
+            {showDecisionForm && (
+              <form onSubmit={handleAddDecision} className="coop-surface space-y-3 rounded-xl p-5">
+                <Field label="Title" value={dTitle} onChange={setDTitle} placeholder="e.g. Pricing floor" />
+                <TextArea label="Decision" value={dDecision} onChange={setDDecision} minHeight="min-h-16" />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Why" value={dRationale} onChange={setDRationale} />
+                  <Field label="Constraints" value={dConstraints} onChange={setDConstraints} />
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-8 px-4 text-xs"
+                  disabled={busy === 'decision' || !dTitle.trim() || !dDecision.trim()}
+                >
+                  Save
+                </Button>
+              </form>
+            )}
 
-          <div className="space-y-3">
             {ops.decisionTraces.length === 0 ? (
               <EmptyState
                 icon={GitBranch}
-                title="No decision traces yet"
-                text="Every decision logged here automatically steers Ask and Plans with the why and constraints."
+                title="No decisions yet"
+                text="Log key decisions and constraints so Ask and Plans stay aligned."
               />
             ) : (
-              ops.decisionTraces.map((trace) => (
-                <article key={trace.id} className="rounded-lg border border-border bg-card p-4">
-                  <div className="flex items-start justify-between gap-2">
+              <div className="space-y-2.5">
+                {ops.decisionTraces.map((trace) => (
+                  <article key={trace.id} className="coop-surface flex items-start justify-between gap-3 rounded-xl p-4">
                     <div>
-                      <h3 className="font-medium">{trace.title}</h3>
-                      <p className="mt-1 text-sm">{trace.decision}</p>
+                      <h3 className="text-sm font-medium">{trace.title}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">{trace.decision}</p>
                       {trace.rationale && (
                         <p className="mt-1 text-xs text-muted-foreground">Why: {trace.rationale}</p>
-                      )}
-                      {trace.constraints && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Constraints: {trace.constraints}
-                        </p>
                       )}
                     </div>
                     <Button
                       size="icon"
                       variant="ghost"
-                      aria-label="Delete decision trace"
+                      className="h-7 w-7"
+                      aria-label="Delete"
                       onClick={async () => {
-                        const updated = await removeDecisionTrace(trace.id);
-                        setOps(updated);
-                        setMessage('Decision trace removed.');
+                        setOps(await removeDecisionTrace(trace.id));
+                        setMessage('Removed.');
                       }}
                     >
-                      <Trash className="h-4 w-4" />
+                      <Trash className="h-3.5 w-3.5" />
                     </Button>
-                  </div>
-                </article>
-              ))
+                  </article>
+                ))}
+              </div>
             )}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
 
-      {tab === 'heartbeats' && ops && (
-        <section className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-            <PanelTitle icon={ClockCountdown} title="Scheduled Heartbeats & DLQ" />
-            {ops.scheduledJobs.length === 0 ? (
-              <EmptyState
-                icon={ClockCountdown}
-                title="No scheduled jobs"
-                text="Create a daily or weekly Watchlist alert in Money to schedule automated runs."
-              />
-            ) : (
-              ops.scheduledJobs.map((job) => (
-                <div key={job.id} className="rounded border border-border/50 p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{job.name}</span>
+        {tab === 'heartbeats' && ops && (
+          <section className="grid gap-4 lg:grid-cols-2">
+            <div className="coop-surface space-y-3 rounded-xl p-5">
+              <p className="text-xs font-medium text-muted-foreground">Scheduled jobs</p>
+              {ops.scheduledJobs.length === 0 ? (
+                <EmptyState
+                  icon={ClockCountdown}
+                  title="No jobs"
+                  text="Daily or weekly watchlist alerts run here automatically."
+                />
+              ) : (
+                ops.scheduledJobs.map((job) => (
+                  <div key={job.id} className="flex items-center justify-between gap-2 rounded-lg border border-border/50 p-3 text-xs">
+                    <span className="truncate font-medium">{job.name}</span>
                     <div className="flex items-center gap-1.5">
                       <Badge variant={job.lastStatus === 'dlq' ? 'destructive' : 'outline'}>
-                        {job.cadence} · {job.lastStatus}
+                        {job.cadence}
                       </Badge>
                       {job.lastStatus === 'dlq' && (
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={async () => {
-                            setOps(await retryScheduledJob(job.id));
-                            setMessage('Job re-queued from DLQ.');
-                          }}
+                          className="h-7 px-2 text-xs"
+                          onClick={async () => setOps(await retryScheduledJob(job.id))}
                         >
                           Retry
                         </Button>
@@ -473,45 +435,41 @@ export function OperationsPanel({
                       <Button
                         size="icon"
                         variant="ghost"
-                        aria-label="Delete scheduled job"
-                        onClick={async () => {
-                          setOps(await removeScheduledJob(job.id));
-                        }}
+                        className="h-7 w-7"
+                        aria-label="Delete"
+                        onClick={async () => setOps(await removeScheduledJob(job.id))}
                       >
-                        <Trash className="h-4 w-4" />
+                        <Trash className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
-                  {job.dlqReason && <p className="mt-1 text-xs text-destructive">{job.dlqReason}</p>}
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+            </div>
 
-          <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-            <h3 className="font-medium">Immutable Execution Receipts</h3>
-            {ops.receipts.length === 0 ? (
-              <EmptyState
-                icon={Receipt}
-                title="No receipts yet"
-                text="Approved proposals, workflows, and scheduled heartbeats log immutable audit receipts here."
-              />
-            ) : (
-              ops.receipts.slice(0, 25).map((receipt) => (
-                <div key={receipt.id} className="rounded border border-border/50 p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{receipt.toolName}</span>
-                    <Badge variant="outline">
-                      {receipt.actor} · {receipt.status}
-                    </Badge>
+            <div className="coop-surface space-y-3 rounded-xl p-5">
+              <p className="text-xs font-medium text-muted-foreground">Receipts</p>
+              {ops.receipts.length === 0 ? (
+                <EmptyState
+                  icon={Receipt}
+                  title="No receipts"
+                  text="Executed approvals and jobs leave an audit receipt here."
+                />
+              ) : (
+                ops.receipts.slice(0, 15).map((receipt) => (
+                  <div key={receipt.id} className="rounded-lg border border-border/50 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{receipt.toolName}</span>
+                      <Badge variant="outline">{receipt.status}</Badge>
+                    </div>
+                    <p className="mt-1 text-muted-foreground">{receipt.outputSummary}</p>
                   </div>
-                  <p className="mt-1 text-muted-foreground">{receipt.outputSummary}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      )}
+                ))
+              )}
+            </div>
+          </section>
+        )}
+      </div>
     </DesktopPage>
   );
 }

@@ -171,45 +171,24 @@
   }
 
   .coop-scrollbar {
-    -ms-overflow-style: auto !important;
+    -ms-overflow-style: none !important;
     overscroll-behavior: contain;
-    scroll-behavior: auto;
-    scrollbar-gutter: stable;
-    scrollbar-color: hsl(var(--muted-foreground) / 0.45) transparent;
-    scrollbar-width: thin !important;
+    scroll-behavior: smooth;
+    scrollbar-width: none !important;
   }
 
   .coop-scrollbar::-webkit-scrollbar,
   html.coop-desktop-shell .coop-scrollbar::-webkit-scrollbar,
   html.coop-desktop-shell .coop-scrollbar *::-webkit-scrollbar {
-    display: block;
-    width: 10px;
-    height: 10px;
-  }
-
-  .coop-scrollbar::-webkit-scrollbar-track,
-  html.coop-desktop-shell .coop-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .coop-scrollbar::-webkit-scrollbar-thumb,
-  html.coop-desktop-shell .coop-scrollbar::-webkit-scrollbar-thumb {
-    border: 3px solid transparent;
-    border-radius: 999px;
-    background-clip: padding-box;
-    background-color: hsl(var(--muted-foreground) / 0.35);
-  }
-
-  .coop-scrollbar::-webkit-scrollbar-thumb:hover,
-  html.coop-desktop-shell .coop-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.55);
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   .coop-page-scroll {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
   }
 }
 
