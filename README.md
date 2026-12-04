@@ -30,11 +30,16 @@ Cloud services are intentionally narrow. Customer prompts, outputs, company file
 ## What Is Included
 
 - Public web site, login, account center, download page, legal pages, and admin license console.
-- Supabase cloud license backend (`supabase/functions/licenses/` + SQL migration + RLS) for license generation, soft revocation (customer & admin), activation, heartbeat, deactivation, Ed25519 entitlement signing, and health checks — zero Render/Docker server required.
-- Tauri desktop app for onboarding, Today, **Ops & Approvals** (staged Morning Approval Queue, immutable execution receipts, monthly cloud spend caps & token ledger, Company Brain decision traces, and scheduled background heartbeats with DLQ), Ask, a unified Company workspace, Customers, Money, account settings, license status, private files, local search, business memory, work plans, research, outreach, pitch review, calculators, and ownership tools.
+- Supabase cloud license control plane (`supabase/functions/licenses/` + `supabase/migrations/0001_licenses.sql` + RLS) for license generation, soft revocation (customer & admin), activation, heartbeat, deactivation, Ed25519 entitlement signing, and health checks — zero external server or Docker container required.
+- Tauri desktop app (Co-Op V2 Agentic OS) featuring:
+  - **Command Palette (`⌘K` / `Ctrl+K`)** for instant navigation and quick actions across every workspace surface.
+  - **Slide-over Copilot Drawer (`⌘J` / `Ctrl+J`)** for context-aware assistant access from any screen without leaving your current task.
+  - **Ops & Approvals** backed by local SQLite (`ops.db`) and `agent_runtime/`: staged Morning Approval Queue, immutable execution receipts, monthly cloud spend caps & token ledger, Company Brain decision traces, and scheduled background heartbeats with a dead-letter queue (DLQ).
+  - **Interactive visualizations**: 2D Spatial Knowledge Graph canvas (`viz/knowledge-canvas.tsx`), donut charts, funnel bars, and sparklines.
+  - **Core owner workspaces**: onboarding, Today, Ops & Approvals, Ask, unified Company workspace (profile, files, memory, research), Customers, Money (calculators, pitch review, ownership, investors, watchlist), and account Settings/License.
 - Simplified desktop navigation built around owner jobs: Today, Ops & Approvals, Ask, Company, Customers, and Money. Profile, files, memory, and research live together under Company; Settings and License live in the account menu.
-- Advisor chat with live, owner-facing progress feedback for context loading, file checks, memory lookup, source search, review, and local save steps. The UI shows workflow state, not hidden chain-of-thought.
-- Local-first model routing through Ollama or an OpenAI-compatible bring-your-own-key endpoint, protected by a configurable monthly cloud spend circuit-breaker (warning threshold + 100% hard stop; local Ollama always runs at $0).
+- Advisor chat with streaming tokens, cancel support, and live owner-facing progress feedback for context loading, file checks, memory lookup, source search, review, and local save steps. The UI shows workflow state, not hidden chain-of-thought.
+- Local-first model routing through Ollama or an OpenAI-compatible bring-your-own-key endpoint, protected by a configurable monthly cloud spend circuit-breaker (warning threshold + 100% hard stop; local Ollama always runs at \$0).
 - Optional local Firecrawl configuration for source-backed market, competitor, legal, customer, pricing, investor, and risk research (core chat, plans, files, and ops work without Firecrawl), plus optional Resend or SendGrid email sending.
 - Multi-query competitor research that uses company, offering, buyer, and region context before summarizing source-backed direct competitors, indirect alternatives, and non-competitors.
 - Runtime guardrails for business-topic scope, source-backed outside facts, prompt-injection resistance, secret protection, no code execution, and output checks.
@@ -62,13 +67,13 @@ AGENTS.md             Operating contract for humans and coding agents
 
 Important implementation anchors:
 
-- `supabase/functions/licenses/` contains activation, heartbeat, deactivation, self-service, soft revocation, and admin license flows.
-- `backend/src/database/schema/licenses.schema.ts` is the cloud license schema source of truth.
+- `supabase/functions/licenses/` contains the Deno Edge Function for activation, heartbeat, deactivation, self-service, soft revocation, Ed25519 entitlement signing, and admin license flows.
+- `supabase/migrations/0001_licenses.sql` is the cloud license schema and RLS source of truth.
 - `frontend/src/app/` contains public web routes, account routes, admin routes, legal pages, and the desktop route.
-- `frontend/src/components/desktop/` contains the installed desktop UI modules.
+- `frontend/src/components/desktop/` contains the installed desktop UI modules, including `command-palette.tsx` (`⌘K`), `copilot-drawer.tsx` (`⌘J`), `panels/operations.tsx`, and `viz/knowledge-canvas.tsx`.
 - `frontend/src/components/desktop/navigation.ts`, `desktop-header.tsx`, and `desktop-sidebar.tsx` define the simplified owner-facing shell.
 - `frontend/src/lib/desktop/runtime/` contains the typed client boundary between React and Tauri.
-- `frontend/src-tauri/src/` contains local runtime modules for licensing, settings, workspace, chat, files, research, source planning, outreach, tools, providers, storage, validation, security, and secrets.
+- `frontend/src-tauri/src/` contains local runtime modules for licensing, settings, workspace, chat, files (`knowledge_store/`), operational ledger & approvals (`ops_store/`), autonomous planner/executor/scheduler (`agent_runtime/`), research, outreach, tools, providers, storage, validation, security, and secrets.
 
 ## Hosted Web And Desktop Separation
 
@@ -81,32 +86,37 @@ Production web builds block `/desktop` and `/local` routes. Desktop builds set t
 - Node.js 20 or newer.
 - npm 10 or newer.
 - Rust stable.
+- Deno (for local checks and tests on `supabase/functions/licenses/`).
+- Supabase CLI (for pushing migrations and deploying Edge Functions).
 - Tauri system prerequisites for the target operating system.
-- PostgreSQL-compatible database for the backend.
-- Supabase project for cloud authentication.
+- Supabase project for cloud authentication, Postgres license tables, and Edge Functions.
 
-## Backend Setup
+## Cloud License Control Plane Setup (Supabase)
 
 ```bash
-cd backend
-npm install
-cp .env.example .env
-npm run db:migrate
-npm run dev
+# 1. Push the licenses schema & RLS migration
+supabase db push
+
+# 2. Set Edge Function secrets
+supabase secrets set \
+  LICENSE_KEY_PEPPER="<64-char-random-hex>" \
+  CORS_ORIGINS="https://your-domain.com" \
+  LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM="$(cat ed25519-private.pem)"
+
+# 3. Deploy the licenses Edge Function
+supabase functions deploy licenses
 ```
 
-Required backend variables:
+Required Supabase Edge Function secrets:
 
-| Variable                           | Purpose                                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                     | PostgreSQL connection string.                                                             |
-| `DATABASE_SSL_REJECT_UNAUTHORIZED` | Set to `true` in production unless the database provider requires a documented exception. |
-| `SUPABASE_URL`                     | Supabase project URL.                                                                     |
-| `SUPABASE_ANON_KEY`                | Supabase public anon key used to verify user sessions.                                    |
-| `LICENSE_KEY_PEPPER`               | Strong server secret used for keyed license and activation-token hashes.                  |
-| `CORS_ORIGINS`                     | Comma-separated trusted web origins in production.                                        |
-| `LICENSE_OFFLINE_GRACE_DAYS`       | Optional desktop offline grace window.                                                    |
-| `SUPABASE_SERVICE_KEY`             | Optional one-off key for existing-user license backfills.                                 |
+| Secret | Purpose |
+| --- | --- |
+| `LICENSE_KEY_PEPPER` | Strong server secret (32+ chars) used for keyed license and activation-token HMAC-SHA256 hashes. |
+| `LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM` | PKCS#8 Ed25519 private key PEM used to sign desktop entitlement payloads. |
+| `CORS_ORIGINS` | Comma-separated trusted web origins in production. |
+| `LICENSE_OFFLINE_GRACE_DAYS` | Optional desktop offline grace window (defaults to 7 days). |
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by Supabase into Edge Functions.
 
 ## Frontend And Desktop Setup
 
@@ -119,13 +129,13 @@ npm run dev
 
 Required frontend variables:
 
-| Variable                        | Purpose                                               |
-| ------------------------------- | ----------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase project URL for browser auth.                |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase browser anon key.                            |
-| `NEXT_PUBLIC_API_URL`           | Backend API URL, usually ending in `/api/v1`.         |
-| `NEXT_PUBLIC_APP_URL`           | Public web app URL.                                   |
-| `COOP_CLOUD_URL`                | Optional desktop build override for the cloud origin. |
+| Variable                        | Purpose                                                                                             |
+| ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase project URL for browser auth and default Edge Function base (`.../functions/v1`).          |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase browser anon key.                                                                          |
+| `NEXT_PUBLIC_API_URL`           | Optional explicit override for the license Edge Function base URL (`https://<ref>.supabase.co/functions/v1`). |
+| `NEXT_PUBLIC_APP_URL`           | Public web app URL.                                                                                 |
+| `COOP_CLOUD_URL`                | Optional desktop build override for the pinned cloud origin.                                        |
 
 Desktop development:
 
@@ -149,12 +159,11 @@ Release installers are written under `frontend/src-tauri/target/release/bundle/`
 Run the narrow checks while iterating. Before shipping product changes, run the full suite:
 
 ```bash
-cd backend
-npm test
-npm run build
-npm audit --audit-level=low
+deno check supabase/functions/licenses/index.ts
+deno test supabase/functions/licenses/crypto.test.ts
 
-cd ../frontend
+cd frontend
+npm test
 npm run typecheck
 npm run build
 npm run build:tauri

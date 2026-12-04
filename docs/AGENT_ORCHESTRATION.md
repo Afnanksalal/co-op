@@ -21,35 +21,49 @@ Normal product screens should use the owner-facing wording. Internal names may r
 
 ```mermaid
 flowchart TD
-  Ask["Owner asks a question or starts a plan"]
+  Ask["Owner asks a question, starts a plan, or triggers a heartbeat"]
   License["Check local license entitlement"]
+  Budget["Check monthly cloud spend cap (Ollama = $0)"]
   Validate["Validate request, settings, and guardrails"]
   Context["Attach company profile, files, memory, and required web sources when outside facts are needed"]
   Provider["Run selected AI provider"]
-  Review{"Review required?"}
+  Review{"Review or approval gate?"}
   OutputGate["Check answer before saving"]
+  Ops["Stage proposal / record decision trace & spend ledger in ops.db"]
   Memory["Record business memory"]
   Save["Save local history"]
   Result["Show clear answer and next actions"]
   Error["Show recoverable error"]
 
   Ask --> License
-  License --> Validate
+  License --> Budget
+  Budget --> Validate
   Validate --> Context
   Context --> Provider
   Provider --> Review
   Review -- "No" --> OutputGate
-  Review -- "Yes (A2A / council)" --> Provider
-  OutputGate --> Memory
+  Review -- "Yes (A2A / council / approval)" --> Provider
+  OutputGate --> Ops
+  Ops --> Memory
   Memory --> Save
   Save --> Result
   License -. "invalid" .-> Error
+  Budget -. "hard cap reached" .-> Error
   Validate -. "invalid" .-> Error
   OutputGate -. "blocked" .-> Error
   Provider -. "failed" .-> Error
 ```
 
-Every workflow is local-first. The cloud backend is contacted only for license activation, heartbeat, and entitlement state.
+Every workflow is local-first. The cloud license Edge Function is contacted only for license activation, heartbeat, and entitlement state.
+
+## Agentic OS Runtime (`agent_runtime/` + `ops_store/`)
+
+Beyond interactive chat and work plans, Co-Op V2 includes a local operational runtime for structured, auditable autonomy:
+
+- **Morning Approval Queue (`ops_store/proposals.rs`, `agent_runtime/planner.rs`, `agent_runtime/executor.rs`)**: Agent proposals for side-effecting or high-impact work are staged in `ops.db` for explicit owner approval before execution, writing immutable execution receipts on completion.
+- **Monthly Cloud Spend Caps & Token Ledger (`ops_store/ledger.rs`)**: Every provider call records token usage and estimated cost in `ops.db`. Owners configure a monthly cloud spend cap with a warning threshold and a 100% hard stop; local Ollama calls always record at \$0 and are never blocked by the cloud cap.
+- **Company Brain Decision Traces (`ops_store/decisions.rs`)**: Captures structured rationale, context sources, and outcome links for key business decisions.
+- **Scheduled Background Heartbeats & DLQ (`ops_store/schedules.rs`, `agent_runtime/scheduler.rs`)**: Runs recurring owner-configured checks on a schedule, routing failed runs to a dead-letter queue (DLQ) with visible recovery status instead of silent drops.
 
 ## Work Areas
 
@@ -289,6 +303,6 @@ These features are out of scope by design. Do not implement them without a produ
 - **Streaming extra review passes:** The primary Ask answer streams tokens. A2A/council review stays a unary call.
 - **Multi-provider fan-out:** Co-Op uses one provider per request. Sending the same prompt to multiple providers simultaneously is explicitly avoided to reduce cost and complexity.
 - **Cloud vector database:** All embeddings live in local SQLite. There is no Pinecone/Weaviate/Qdrant integration.
-- **Connections / integrations tab:** The settings UI surface for MCP/webhook/notion/crm was removed because no backend consumer reads `state.integrations`. Re-add only when a concrete consumer exists.
+- **Connections / integrations tab:** The legacy settings UI surface for unused MCP/webhook/notion/crm records was removed because no runtime consumer reads `state.integrations`. Re-add only when a concrete consumer (such as a native MCP tool connector) is wired into `agent_runtime/`.
 - **Automatic email sending without preview:** Campaign emails require per-draft preview. Batch send requires a second Confirm send click (`confirmSend`). There is no silent auto-send.
 - **Owner-facing embedding model selector:** Provider embedding calls pick a dedicated embedding model automatically. There is no separate Settings control for embedding model names.

@@ -25,16 +25,16 @@ The cloud backend must not receive customer workflow prompts, model outputs, com
 ## Current Protections
 
 - Cloud authentication uses Supabase sessions.
+- Supabase Postgres enforces Row-Level Security (RLS) on `licenses`, `license_activations`, and `license_events` via `supabase/migrations/0001_licenses.sql`; all privileged mutations run through the `licenses` Edge Function using the service role.
 - Admin license endpoints require a Supabase user with `app_metadata.role = "admin"`.
-- License keys and activation tokens are never stored raw by the backend.
+- License keys and activation tokens are never stored raw by the cloud control plane.
 - License keys and activation tokens are stored as keyed SHA-256 HMAC hashes using `LICENSE_KEY_PEPPER`.
+- Entitlement payloads are signed with Ed25519 using `LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM` so desktop clients can verify entitlement integrity.
 - Desktop activation sends a machine fingerprint hash, not raw hardware identifiers.
 - Desktop activation tokens and provider API keys are stored in OS credential storage.
-- Production backend startup fails without a strong `LICENSE_KEY_PEPPER`.
-- Production backend startup requires explicit `CORS_ORIGINS`.
+- Edge Function CORS is restricted to explicit `CORS_ORIGINS` in production.
 - HTTP provider URLs are validated so public insecure endpoints are rejected outside localhost/private networks.
-- Frontend and backend dependency audits are part of release checks.
-- Rust audit and clippy checks are part of release checks.
+- Deno typecheck/unit tests, frontend `npm test` + `npm audit`, and Rust `audit:rust` + `cargo clippy` are part of release checks.
 - Hosted production web builds block `/desktop` and `/local` routes so the installed software is not exposed as a public web dashboard.
 
 ## Local Secret Threat Model
@@ -62,14 +62,16 @@ If a secret is exposed, rotate it immediately and assume any dependent token or 
 ## Operator Checklist
 
 - Use HTTPS for every production origin.
-- Restrict `CORS_ORIGINS` to trusted domains.
-- Keep `LICENSE_KEY_PEPPER` out of source control and logs.
+- Restrict Supabase Edge Function `CORS_ORIGINS` to trusted domains.
+- Keep `LICENSE_KEY_PEPPER` and `LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM` in Supabase Secrets (`supabase secrets set`), never in source control or logs.
+- Verify Supabase Postgres RLS policies from `supabase/migrations/0001_licenses.sql` remain enabled on all license tables.
 - Rotate `LICENSE_KEY_PEPPER` only with a planned migration because existing license hashes depend on it.
 - Keep Supabase service role keys out of browsers, desktop clients, and public logs.
-- Keep Supabase admin roles tightly controlled.
-- Run `npm audit --audit-level=low` in `backend/` and `frontend/`.
+- Keep Supabase admin roles (`app_metadata.role = "admin"`) tightly controlled.
+- Run `deno check supabase/functions/licenses/index.ts` and `deno test supabase/functions/licenses/crypto.test.ts`.
+- Run `npm test` and `npm audit --audit-level=low` in `frontend/`.
 - Run `npm run audit:rust` from `frontend/`.
-- Run `cargo clippy --all-targets -- -D warnings` from `frontend/src-tauri/`.
+- Run `cargo test` and `cargo clippy --all-targets -- -D warnings` from `frontend/src-tauri/`.
 - Remove transient logs and generated folders before committing.
 
 ## Dependency Audit Notes

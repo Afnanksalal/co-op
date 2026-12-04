@@ -57,16 +57,16 @@ mindmap
 | Cap table simulator              | Restored as local scenario storage and validation.                                                                                                             |
 | Financial calculators            | Restored for runway, burn rate, valuation, and unit economics.                                                                                                 |
 | Bookmarks                        | Restored as local bookmark storage.                                                                                                                            |
-| Integrations                     | Restored as local endpoint records for configured services.                                                                                                    |
-| Work history                     | Restored with status, trace, output, errors, and timestamps.                                                                                                   |
+| Integrations                     | Intentionally removed from Settings UI until a concrete local consumer (e.g., native MCP connector) is wired into `agent_runtime/`.                            |
+| Work history & Ops               | Restored and expanded into `ops.db` + `agent_runtime/`: Morning Approval Queue, immutable receipts, spend caps & token ledger, decision traces, and heartbeats. |
 
 ## Cloud Boundary
 
-The cloud backend is intentionally narrow:
+The Supabase cloud license control plane (`supabase/functions/licenses/` + `supabase/migrations/0001_licenses.sql`) is intentionally narrow:
 
-- Supabase-backed account verification.
-- License generation and customer self-service keys.
-- Device activation.
+- Supabase-backed account verification and Postgres RLS.
+- License generation, soft revocation (customer & admin), and customer self-service keys.
+- Device activation with Ed25519 entitlement signing.
 - Heartbeat.
 - Deactivation.
 - License event audit records.
@@ -91,18 +91,22 @@ Tauri runtime modules:
 - `license.rs`
 - `settings.rs`
 - `workspace.rs`
+- `agent_runtime/` (`planner.rs`, `executor.rs`, `scheduler.rs`, `commands.rs`)
+- `ops_store/` (`proposals.rs`, `ledger.rs`, `decisions.rs`, `schedules.rs`, `schema.rs`)
+- `workflows/` (`context.rs`, `policy.rs`, `runner.rs`)
 - `chat.rs`
+- `context_manager.rs`
 - `rag.rs`
 - `knowledge_store/`
 - `graph.rs`
-- `guardrails.rs`
+- `guardrails.rs` and `guardrails_rules.rs`
 - `memory.rs`
 - `memory_store.rs`
 - `research.rs`
 - `research_sources.rs`
-- `outreach.rs`
+- `outreach.rs` and `outreach_helpers.rs`
 - `tools.rs`
-- `providers.rs`
+- `providers.rs`, `providers_stream.rs`, `providers_email.rs`
 - `storage.rs`
 - `validation.rs`
 - `security.rs`
@@ -116,9 +120,9 @@ Frontend desktop modules:
 - `navigation.ts`
 - `desktop-header.tsx`
 - `desktop-sidebar.tsx`
-- `panels/`
-- `panels/company.tsx`
-- `panels/company-overview.tsx`
+- `command-palette.tsx` (`⌘K`) and `copilot-drawer.tsx` (`⌘J`)
+- `panels/` (including `operations.tsx`, `company.tsx`, `company-overview.tsx`)
+- `viz/` (`knowledge-canvas.tsx`, `donut-chart.tsx`, `funnel-bar.tsx`, `sparkline.tsx`)
 - `tools/`
 - `shared.tsx`
 - `markdown.tsx`
@@ -126,13 +130,12 @@ Frontend desktop modules:
 ## Production Hardening
 
 - Provider keys and activation tokens are excluded from `state.json`.
-- Secrets are stored in OS credential storage.
+- Secrets are stored in OS credential storage first, with AES-256-GCM fallback only when the OS keyring is unavailable.
 - Desktop state writes use a temporary file and replacement path to reduce corrupt partial writes.
 - Local collections are capped before persistence.
-- Campaign generation and sending are bounded per run and skip duplicate sent recipients.
+- Campaign generation and sending are bounded per run, require per-draft preview and two-step Confirm send (`confirmSend`), and skip duplicate sent recipients.
 - Provider HTTP errors are surfaced with sanitized response bodies.
-- Backend rate limiting is installed globally.
-- Production backend startup requires explicit `CORS_ORIGINS`, database URL, Supabase auth config, and a strong `LICENSE_KEY_PEPPER`.
+- Supabase Postgres enforces Row-Level Security (RLS) on all license tables; Edge Function secrets require `LICENSE_KEY_PEPPER`, `LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM`, and explicit `CORS_ORIGINS`.
 - Hosted production web builds block `/desktop` and `/local`.
 - Desktop activation asks business users only for an activation key.
 
@@ -151,15 +154,14 @@ Every feature should meet these standards before release:
 
 ## Verification
 
-Required checks for this restoration:
+Required checks:
 
 ```bash
-cd backend
-npm test
-npm run build
-npm audit --audit-level=low
+deno check supabase/functions/licenses/index.ts
+deno test supabase/functions/licenses/crypto.test.ts
 
-cd ../frontend
+cd frontend
+npm test
 npm run typecheck
 npm run build
 npm run build:tauri

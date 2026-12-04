@@ -1,6 +1,6 @@
 # Co-Op Supabase Cloud License Backend
 
-Co-Op's cloud license control plane runs entirely on **Supabase** (Postgres + Auth + Edge Functions) with **zero Render/Docker server to maintain**.
+Co-Op's cloud license control plane runs entirely on **Supabase** (Postgres + Auth + Edge Functions) with **zero external server or Docker container to maintain**.
 
 ## Deploy in 3 Commands
 

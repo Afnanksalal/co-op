@@ -1,5 +1,22 @@
 # Release Notes
 
+## 2.0.0 (Current)
+
+Co-Op V2 introduces the local-first Agentic OS spine, an interactive desktop workspace, and a zero-server Supabase Edge Functions cloud license control plane.
+
+### Highlights
+
+- **Agentic OS Spine (`ops.db` + `agent_runtime/`)**: Added a dedicated local SQLite operational store and Rust agent runtime supporting the staged **Morning Approval Queue**, immutable execution receipts, configurable **monthly cloud spend caps & token ledger** (warning + 100% hard stop; local Ollama always runs at \$0), **Company Brain decision traces**, and **scheduled background heartbeats** with a dead-letter queue (DLQ).
+- **Interactive Desktop UI**: Added the global **Command Palette (`⌘K` / `Ctrl+K`)**, context-aware slide-over **Copilot Drawer (`⌘J` / `Ctrl+J`)**, **Ops & Approvals** workspace, and interactive visual components including the **2D Spatial Knowledge Graph** (`viz/knowledge-canvas.tsx`), donut charts, funnel bars, and sparklines.
+- **Supabase Edge Functions License Control Plane**: Replaced the legacy external server with a self-contained Deno Edge Function (`supabase/functions/licenses/`) backed by Postgres RLS (`supabase/migrations/0001_licenses.sql`) and Ed25519 entitlement signing (`LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM`), supporting soft revocation for both customers and admins.
+- **Security & Dependency Hardening**: Resolved 25 Dependabot CVE advisories across npm and Cargo dependencies, enforced OS-keyring-first secret storage, and hardened guardrail privacy logging.
+
+### Verification
+
+- Passed `deno check supabase/functions/licenses/index.ts` and `deno test supabase/functions/licenses/crypto.test.ts`.
+- Passed frontend `npm test`, `npm run typecheck`, `npm run build`, `npm run build:tauri`, `npm audit --audit-level=low`, and `npm run audit:rust`.
+- Passed Rust `cargo test` and `cargo clippy --all-targets -- -D warnings`.
+
 ## 1.1.0 - 2026-09-09
 
 This release makes high-risk work actually gated, Ask answers stream as they are written, and campaign send requires a second confirmation before mail goes out.

@@ -49,19 +49,18 @@ Use Mermaid for architecture, sequence, and workflow diagrams.
 
 ## Required Checks
 
-Backend:
+Cloud license Edge Function (Deno):
 
 ```bash
-cd backend
-npm test
-npm run build
-npm audit --audit-level=low
+deno check supabase/functions/licenses/index.ts
+deno test supabase/functions/licenses/crypto.test.ts
 ```
 
 Frontend and desktop shell:
 
 ```bash
 cd frontend
+npm test
 npm run typecheck
 npm run build
 npm run build:tauri

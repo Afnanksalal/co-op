@@ -1,6 +1,6 @@
 # Local Data Plane
 
-Co-Op ships as local-first desktop software. The cloud backend is the account and license control plane. Customer business memory lives on the installed machine unless the customer explicitly configures an external AI, web-source, email, or integration provider.
+Co-Op ships as local-first desktop software. The Supabase cloud control plane owns account identity and license entitlement. Customer business memory lives on the installed machine unless the customer explicitly configures an external AI, web-source, or email provider.
 
 ## Default Storage Model
 
@@ -9,12 +9,14 @@ flowchart TD
   Desktop["Co-Op Desktop"]
   State["state.json<br/>profile, settings summaries, chats, plans, customers, history"]
   Files["knowledge.sqlite3<br/>company files, memories, search rows, matching data"]
+  Ops["ops.db<br/>approval queue, receipts, spend ledger, decision traces, heartbeats"]
   Secrets["OS credential store<br/>activation token and private keys"]
-  Cloud["Cloud license API"]
+  Cloud["Supabase License Edge Function"]
   Provider["Customer-selected providers"]
 
   Desktop --> State
   Desktop --> Files
+  Desktop --> Ops
   Desktop --> Secrets
   Desktop -->|"activation, heartbeat, deactivation"| Cloud
   Desktop -->|"only when configured"| Provider
@@ -37,7 +39,6 @@ The default build does not require Docker, Neo4j, Qdrant, LanceDB, Turbopuffer, 
 - Pitch deck analyses.
 - Cap table scenarios.
 - Bookmarks.
-- Integrations.
 - Saved file summaries.
 - Saved business memory summaries.
 
@@ -55,13 +56,20 @@ The default build does not require Docker, Neo4j, Qdrant, LanceDB, Turbopuffer, 
 - Compact deterministic matching data.
 - Schema version and migrations.
 
+`ops.db` stores Agentic OS operational state (`frontend/src-tauri/src/ops_store/`):
+
+- Staged action proposals (Morning Approval Queue) and approval decisions.
+- Immutable execution receipts.
+- Monthly cloud token and spend ledger entries.
+- Company Brain decision traces.
+- Scheduled background heartbeat definitions, run history, and dead-letter queue (DLQ) entries.
+
 OS credential storage stores:
 
 - Activation token.
 - Customer AI provider key.
 - Firecrawl key.
 - Resend or SendGrid key.
-- Integration secrets when supported.
 
 ## File Intelligence
 
@@ -199,7 +207,7 @@ Turbopuffer or other managed cloud search should only be used when a customer in
 - Add optional memory/search services behind explicit settings and health checks.
 - Keep embedded storage as the fallback path.
 - Treat external indexes as derived data.
-- Keep `state.json` and `knowledge.sqlite3` as local sources of truth for the default product.
+- Keep `state.json`, `knowledge.sqlite3`, and `ops.db` as local sources of truth for the default product.
 
 ## Failure Behavior
 

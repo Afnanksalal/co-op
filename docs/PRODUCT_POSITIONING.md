@@ -122,18 +122,25 @@ mindmap
   root((Co-Op))
     Today
       Priorities
+      Interactive metrics
       Recent plans
       Useful next action
-    Ask
+    Ops & Approvals
+      Morning Approval Queue
+      Execution receipts
+      Monthly spend caps
+      Decision traces
+      Scheduled heartbeats
+    Ask & Copilot
       Business questions
-      Company files
-      Web research
+      Slide-over Copilot (⌘J)
+      Command Palette (⌘K)
+      Company files & web research
       Second look
-      Saved conversations
     Company
       Profile
       Files
-      Memory
+      Memory & visual map
       Research library
     Customers
       Prospects
@@ -150,13 +157,13 @@ mindmap
     Trust
       Local-first data
       Bring-your-own AI
-      Cloud license only
+      Supabase license only
 ```
 
 ## UX Principles
 
 - Keep the dashboard focused on work, not setup status.
-- Keep the primary sidebar to owner jobs: Today, Ask, Company, Customers, and Money.
+- Keep the primary sidebar to owner jobs: Today, Ops & Approvals, Ask, Company, Customers, and Money, with `⌘K` Command Palette and `⌘J` Copilot Drawer available from anywhere.
 - Put Settings and License behind the account menu instead of primary navigation.
 - Group company profile, files, memory, and research under Company.
 - Hide completed readiness checklists when everything is ready.

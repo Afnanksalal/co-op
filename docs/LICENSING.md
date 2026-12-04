@@ -1,6 +1,6 @@
 # Licensing
 
-Co-Op uses cloud license entitlement with local desktop activation state. Customers sign in on the web to manage their account and activation key, then run the installed desktop app locally.
+Co-Op uses a Supabase-hosted cloud license control plane (`supabase/functions/licenses/` + `supabase/migrations/0001_licenses.sql`) with local desktop activation state. Customers sign in on the web to manage their account and activation key, then run the installed desktop app locally.
 
 ## Goals
 
@@ -99,31 +99,35 @@ stateDiagram-v2
 ```
 
 1. Admin or self-service flow creates or retrieves an active license for the signed-in account.
-2. Backend generates a license key and stores a keyed hash.
+2. The Supabase `licenses` Edge Function generates a license key and stores a keyed HMAC-SHA256 hash (`LICENSE_KEY_PEPPER`).
 3. Account center shows the raw key once.
 4. Desktop asks the user only for the activation key.
-5. Desktop sends the key, install ID, app version, generated device label, and machine fingerprint hash to the backend.
-6. Backend validates license status, expiry, and device capacity.
-7. Backend returns an activation token and entitlement payload.
+5. Desktop sends the key, install ID, app version, generated device label, and machine fingerprint hash to the Edge Function.
+6. Edge Function validates license status, expiry, and device capacity against Postgres.
+7. Edge Function returns an activation token and an Ed25519-signed entitlement payload (`LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM`).
 8. Desktop stores the activation token in OS credential storage and stores entitlement metadata locally.
 9. Desktop sends heartbeat calls with the activation token and machine fingerprint hash.
-10. Backend updates `last_seen_at` and returns refreshed entitlement.
-11. Desktop can deactivate locally and ask the backend to mark the activation inactive.
+10. Edge Function updates `last_seen_at` and returns a refreshed signed entitlement.
+11. Desktop can deactivate locally and ask the Edge Function to mark the activation inactive.
 
 ## Endpoints
 
-| Endpoint                                  | Caller                 | Purpose                                       |
-| ----------------------------------------- | ---------------------- | --------------------------------------------- |
-| `GET /api/v1/licenses`                    | Admin web user         | List license records.                         |
-| `POST /api/v1/licenses`                   | Admin web user         | Generate an admin-issued license.             |
-| `GET /api/v1/licenses/mine`               | Signed-in account user | Read account licenses.                        |
-| `POST /api/v1/licenses/self-service`      | Signed-in account user | Create or retrieve an account activation key. |
-| `DELETE /api/v1/licenses/mine/:licenseId` | Signed-in account user | Delete an owned generated activation key.     |
-| `POST /api/v1/licenses/activate`          | Desktop app            | Activate one installed device.                |
-| `POST /api/v1/licenses/heartbeat`         | Desktop app            | Refresh entitlement and last-seen state.      |
-| `POST /api/v1/licenses/deactivate`        | Desktop app            | Deactivate the current install.               |
+Base URL: `https://<your-project-ref>.supabase.co/functions/v1/licenses`
 
-Admin endpoints require a Supabase user whose `app_metadata.role` is `admin`. Account self-service endpoints require a valid signed-in Supabase user.
+| Endpoint                      | Caller                 | Purpose                                                 |
+| ----------------------------- | ---------------------- | ------------------------------------------------------- |
+| `GET /health`                 | Public                 | Service health check.                                   |
+| `GET /`                       | Admin web user         | List license records with active device counts.         |
+| `POST /`                      | Admin web user         | Generate an admin-issued license.                       |
+| `POST /:id/revoke`            | Admin web user         | Admin soft-revoke license and deactivate devices.       |
+| `GET /mine`                   | Signed-in account user | Read account licenses.                                  |
+| `POST /self-service`          | Signed-in account user | Mint a solo activation key.                             |
+| `DELETE /mine/:id`            | Signed-in account user | Soft-revoke an owned generated key (preserves audit).   |
+| `POST /activate`              | Desktop app            | Activate one installed device & issue signed entitlement. |
+| `POST /heartbeat`             | Desktop app            | Refresh entitlement and last-seen state.                |
+| `POST /deactivate`            | Desktop app            | Deactivate the current install.                         |
+
+Admin endpoints require a Supabase user whose `app_metadata.role` is `admin`. Account self-service endpoints require a valid signed-in Supabase user JWT. All tables (`licenses`, `license_activations`, `license_events`) have Row-Level Security (RLS) enabled in `supabase/migrations/0001_licenses.sql`.
 
 ## Offline Grace
 
@@ -151,42 +155,28 @@ Recommended payment events:
 - Subscription canceled: set expiry or revoke at the configured business point.
 - Chargeback or abuse: revoke license and record an event.
 
-## Backfill Existing Users
+## Provisioning Existing Users
 
-If Supabase users existed before the license tables were deployed, run:
+Existing Supabase users can mint their own solo activation key immediately upon signing into `/account` via `POST /self-service`. For bulk enterprise or partner issuance, administrators can issue keys through `/admin/licenses` (`POST /`) and distribute the one-time raw keys through a secure channel.
 
-```bash
-cd backend
-SUPABASE_SERVICE_KEY=... npm run licenses:backfill-users
-```
+## Pepper & Signing Key Rotation
 
-The script:
-
-- Reads Supabase users with the service role key.
-- Skips users that already have an active unexpired license.
-- Creates one active solo license per missing user.
-- Writes raw one-time activation keys to `license-backfill-*.csv`.
-
-Treat the CSV as a secret distribution artifact. Delete it after delivery or rotate the generated keys.
-
-## Pepper Rotation
-
-`LICENSE_KEY_PEPPER` is part of the keyed license and activation-token hash. Rotating it invalidates existing hashes unless the backend supports dual verification during a migration window.
+`LICENSE_KEY_PEPPER` is part of the keyed license and activation-token HMAC-SHA256 hash. Rotating it invalidates existing hashes unless the Edge Function supports dual verification during a migration window. `LICENSE_ENTITLEMENT_PRIVATE_KEY_PEM` signs entitlement payloads with Ed25519; rotating it requires updating any desktop public-key verification pins in lockstep.
 
 Do not rotate casually. Plan rotation as a security event with:
 
-- New pepper deployment.
+- New secret deployment via `supabase secrets set`.
 - Dual-read migration or license reissue strategy.
 - Customer support plan.
 - Audit of affected activations.
 
 Lost activation keys should be handled by issuing a replacement key and revoking the old license. Do not build raw-key recovery.
 
-## Customer Key Deletion
+## Customer Key Soft Revocation
 
-The account center can delete an owned generated activation key. This removes that license record, its activations, and its license events while keeping the customer account intact. After deletion, the key no longer appears in the account center and the customer can generate a fresh key.
+The account center allows a customer to revoke an owned generated activation key (`DELETE /mine/:id`). This soft-revokes the license, deactivates its active device slots, and preserves `license_events` audit history while keeping the customer account intact so a fresh key can be generated.
 
-Admin, payment, chargeback, and abuse actions should use revocation or suspension flows that keep safe audit metadata. Customer account-center deletion is intentionally narrower: it removes the selected generated key so the customer is not left with dead key rows.
+Admin, payment, chargeback, and abuse actions use `POST /:id/revoke`, which also soft-revokes the license, deactivates devices, and records audit metadata in `license_events`.
 
 ## Logging Rules
 
