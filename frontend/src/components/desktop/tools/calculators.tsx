@@ -85,7 +85,7 @@ export function CalculatorSurface({
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <form onSubmit={onSubmit}>
         <PanelTitle icon={Calculator} title="Money checks" />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-4">
           <SelectField
             label="Question"
             value={calculator.toolType}
@@ -95,18 +95,20 @@ export function CalculatorSurface({
               Object.entries(calculatorSpecs).map(([key, spec]) => [key, spec.label])
             )}
           />
-          <Field
-            label={calculatorSpec.first}
-            type="number"
-            value={calculator.first}
-            onChange={(first) => onCalculatorChange({ ...calculator, first })}
-          />
-          <Field
-            label={calculatorSpec.second}
-            type="number"
-            value={calculator.second}
-            onChange={(second) => onCalculatorChange({ ...calculator, second })}
-          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={calculatorSpec.first}
+              type="number"
+              value={calculator.first}
+              onChange={(first) => onCalculatorChange({ ...calculator, first })}
+            />
+            <Field
+              label={calculatorSpec.second}
+              type="number"
+              value={calculator.second}
+              onChange={(second) => onCalculatorChange({ ...calculator, second })}
+            />
+          </div>
         </div>
         <Button className="mt-5" type="submit" disabled={busyAction === 'calculator'}>
           Check

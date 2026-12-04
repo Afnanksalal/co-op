@@ -171,12 +171,14 @@ export function RagPanel({
           }}
         >
           <div className="flex w-full items-center gap-2">
-            <Input
-              value={vaultPath}
-              onChange={(e) => setVaultPath(e.target.value)}
-              placeholder="Path to Obsidian vault or local folder (e.g. D:\Notes\Company)"
-              className="h-9 min-w-0 flex-1 text-sm"
-            />
+            <div className="min-w-0 flex-1">
+              <Input
+                value={vaultPath}
+                onChange={(e) => setVaultPath(e.target.value)}
+                placeholder="Path to Obsidian vault or local folder (e.g. D:\Notes\Company)"
+                className="h-9 w-full text-sm"
+              />
+            </div>
             <Button type="submit" size="sm" className="h-9 shrink-0 px-4 text-sm" disabled={vaultBusy || !vaultPath.trim()}>
               {vaultBusy ? 'Syncing…' : 'Sync'}
             </Button>

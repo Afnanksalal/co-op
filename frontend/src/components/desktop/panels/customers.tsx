@@ -81,9 +81,38 @@ export function OutreachPanel({
   const draftedCount = state.campaignEmails.length;
   const sentCount = state.campaignEmails.filter((e) => e.status === 'sent').length;
 
+  const draftedEmails = new Set(
+    state.campaignEmails.map((e) => e.to.trim().toLowerCase()).filter(Boolean)
+  );
+  const draftedLeadIds = new Set(state.campaignEmails.map((e) => e.leadId).filter(Boolean));
+  const sentEmails = new Set(
+    state.campaignEmails
+      .filter((e) => e.status === 'sent')
+      .map((e) => e.to.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const sentLeadIds = new Set(
+    state.campaignEmails
+      .filter((e) => e.status === 'sent')
+      .map((e) => e.leadId)
+      .filter(Boolean)
+  );
+
   const filteredLeads = state.leads.filter((item) => {
     if (pipelineStage === 'email') return item.email.trim().length > 0;
     if (pipelineStage === 'high_fit') return item.leadScore >= 70;
+    if (pipelineStage === 'drafted') {
+      return (
+        draftedLeadIds.has(item.id) ||
+        (item.email.trim().length > 0 && draftedEmails.has(item.email.trim().toLowerCase()))
+      );
+    }
+    if (pipelineStage === 'sent') {
+      return (
+        sentLeadIds.has(item.id) ||
+        (item.email.trim().length > 0 && sentEmails.has(item.email.trim().toLowerCase()))
+      );
+    }
     return true;
   });
 

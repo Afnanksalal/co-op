@@ -254,7 +254,7 @@ export function DashboardPanel({
             stages={[
               { id: 'all', label: 'Found', count: state.leads.length, accent: '#18181b' },
               { id: 'email', label: 'Email', count: withEmailCount, accent: '#2563eb' },
-              { id: 'high_fit', label: 'Fit ≥70%', count: highFitCount, accent: '#059669' },
+              { id: 'high_fit', label: 'Fit 70+', count: highFitCount, accent: '#059669' },
               { id: 'drafted', label: 'Draft', count: draftedCount, accent: '#d97706' },
               { id: 'sent', label: 'Sent', count: sentCount, accent: '#7c3aed' },
             ]}
